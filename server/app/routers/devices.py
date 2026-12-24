@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session
 
 from ..config import config
 from ..db import after_commit, as_dict, get_db, now
-from ..models import (Command, Department, Device, EnrollmentToken, FileTransfer, HardwareChange, InstalledSoftware, MetricSample, Screenshot,
+from ..models import (Command, Department, Device, EnrollmentToken, FileTransfer, HardwareChange, InstalledSoftware, MetricSample, RemoteSession, Screenshot,
                       UsbEvent, User)
 from ..security import _fernet, admin, client_ip, new_token, operator, sha, viewer
-from ..services import anomaly, audit, ingest, pki, policy, updates
+from ..services import anomaly, audit, icons, ingest, pki, policy, updates
 from ..services.commands import is_online, queue, set_isolated
 from ..services.hub import hub
 
@@ -39,7 +39,8 @@ def devices(_: User = Depends(viewer), db: Session = Depends(get_db)):
 def device(d: Device = Depends(get_device), _: User = Depends(viewer), db: Session = Depends(get_db)):
     names = list(db.scalars(select(InstalledSoftware.name).where(InstalledSoftware.device_id == d.id)))
     bad = policy.unauthorized(db, d, names)
-    software = [{**as_dict(s), "unauthorized": bad.get(s.name)} for s in db.scalars(select(InstalledSoftware).where(InstalledSoftware.device_id == d.id).order_by(InstalledSoftware.name))]
+    pictures = icons.digests(db)
+    software = [{**as_dict(s), "icon": pictures.get(s.name.lower()), "unauthorized": bad.get(s.name)} for s in db.scalars(select(InstalledSoftware).where(InstalledSoftware.device_id == d.id).order_by(InstalledSoftware.name))]
 
     def latest(model, n=100):
         return [as_dict(x) for x in db.scalars(select(model).where(model.device_id == d.id).order_by(model.id.desc()).limit(n))]
@@ -150,6 +151,8 @@ def delete_device(request: Request, d: Device = Depends(get_device), user: User 
     name = d.name
     for f in db.scalars(select(Screenshot.filename).where(Screenshot.device_id == d.id)):
         config.path("screenshots", f).unlink(missing_ok=True)
+    for s in db.scalars(select(RemoteSession.id).where(RemoteSession.device_id == d.id)):
+        config.path("remote", f"{s}.bin").unlink(missing_ok=True)
     after_commit(db, lambda: hub.kick(d.id))
     ingest.forget(db, d)
     audit.log(db, user.username, "device.delete", name, None, client_ip(request))

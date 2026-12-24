@@ -1,7 +1,7 @@
 {
   "name": "crosslab-web",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.5.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,8 @@
     "@ant-design/icons": "^6.3.4",
     "@fontsource-variable/noto-sans-khmer": "^5.3.1",
     "@tanstack/react-query": "^5.108.9",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "antd": "^6.7.4",
     "dayjs": "^1.11.23",
     "react": "^19.3.1",

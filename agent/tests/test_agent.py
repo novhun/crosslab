@@ -178,7 +178,7 @@ def test_script_output_exit_code_and_timeout():
 def api(monkeypatch):
     monkeypatch.setattr(local, "PORT", 47699)
     events, tickets = [], []
-    agent = SimpleNamespace(policy={"tracking": True, "idle_minutes": 10, "log_file_transfers": True, "rules": [rule("tiktok.com")]}, wake=threading.Event(),
+    agent = SimpleNamespace(seat=SimpleNamespace(view=dict, required=False), policy={"tracking": True, "idle_minutes": 10, "log_file_transfers": True, "rules": [rule("tiktok.com")]}, wake=threading.Event(),
                             queue=SimpleNamespace(add=lambda *e: events.extend(e)), activity={}, events=events, tickets=tickets,
                             client=SimpleNamespace(post=lambda path, body: tickets.append(body) or {"id": 7}))
     agent.count_activity = lambda day, app, domain, s: agent.activity.__setitem__((app, domain), agent.activity.get((app, domain), 0) + s)
@@ -445,3 +445,205 @@ def test_support_form_in_the_chosen_language(api):
     api.agent.policy = {**api.agent.policy, "texts": {"form_problem": "ບັນຫາ<b>"}}
     page = httpx.get(httpx.post(f"{URL}/session/draft", json={"image": None}, headers={"X-CrossLab-Session": api.token}).json()["url"]).text
     assert "ບັນຫາ&lt;b&gt; / Problem" in page and "[[" not in page
+
+
+# ---------- remote control ----------
+def test_mouse_and_keys_are_played_back_and_released():
+    from crosslab_agent.desktop import Hands
+    did = []
+    system = type("S", (), {n: (lambda self, *a, n=n: did.append((n, *a))) for n in ("move", "button", "wheel", "key", "text")})()
+    camera = SimpleNamespace(point=lambda x, y: (int(x * 1000), int(y * 100)))
+    h = Hands(camera, system)
+    key = lambda k, down: {"t": "key", "k": k, "down": down}
+    h.play([{"t": "text", "d": "សួស្តី 你好"}, {"t": "mouse", "a": "down", "x": 0.5, "y": 0.5, "b": 0}, {"t": "mouse", "a": "up", "x": 0.5, "y": 0.5, "b": 0}, key("ខ", True), key("ខ", False), key("Enter", True), key("Enter", False),
+            key("Control", True), key("c", True), key("c", False), {"t": "key", "k": "Unknown", "down": True}, {"nonsense": 1}, {"t": "mouse", "a": "down", "x": 0, "y": 0, "b": 2}])
+    assert did == [("text", "សួស្តី 你好"), ("button", 500, 50, 0, True), ("button", 500, 50, 0, False), ("text", "ខ"), ("key", "Enter", True), ("key", "Enter", False), ("key", "Control", True), ("key", "c", True), ("key", "c", False), ("button", 0, 0, 2, True)]
+    did.clear()
+    h.release()  # the line broke while Ctrl and a button were held
+    assert did == [("key", "Control", False), ("button", 0, 0, 2, False)]
+
+
+def test_camera_sends_only_changes(monkeypatch):
+    from PIL import Image
+    from crosslab_agent.desktop import Camera
+    c = Camera()
+    shown = [Image.new("RGB", (3200, 1800), "red")]
+    monkeypatch.setattr(c, "picture", lambda monitor: shown[0].copy())
+    assert c.take(0).startswith(b"\xff\xd8\xff") and c.take(0) is None
+    shown[0] = Image.new("RGB", (3200, 1800), "blue")
+    assert c.take(0)
+
+
+def test_nobody_watches_without_consent(monkeypatch):
+    from crosslab_agent import session
+    s, sent = session.Session(), []
+    monkeypatch.setattr(s, "call", lambda path, body: sent.append(body) or {"go": False, "input": [], "monitor": 0})
+    monkeypatch.setattr(session, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(session.desktop, "Camera", lambda: pytest.fail("took a picture without consent"))
+    for answer, state in ((False, "denied"), (None, "cannot_ask")):
+        monkeypatch.setattr(session.desktop, "ask", lambda *a, **k: answer)
+        s.remote_screen({"by": "boss", "reason": "x", "ask": True})
+        assert sent.pop() == {"state": state}
+
+
+def test_the_person_can_end_the_session(monkeypatch):
+    from crosslab_agent import session
+    s, sent = session.Session(), []
+
+    def call(path, body):
+        sent.append(body)
+        s.end_remote()
+        return {"go": True, "input": [], "monitor": 0}
+    monkeypatch.setattr(s, "call", call)
+    monkeypatch.setattr(session, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(session.desktop, "ask", lambda *a, **k: True)
+    monkeypatch.setattr(session.desktop, "Camera", lambda: SimpleNamespace(take=lambda m: b"x", monitors=1))
+    s.remote_screen({"by": "boss", "reason": "x", "ask": True})
+    assert sent[0]["state"] == "accepted" and sent[-1] == {"state": "stopped"} and s.watched_by == ""
+
+
+# ---------- signing in ----------
+@pytest.fixture
+def seat(monkeypatch):
+    from crosslab_agent import signin
+    signin.STATE.unlink(missing_ok=True)
+    clock, sent, replies, told = [1000.0], [], {}, []
+    monkeypatch.setattr(signin.time, "monotonic", lambda: clock[0])
+
+    def post(path, body):
+        action = path.rsplit("/", 1)[1]
+        sent.append((action, body))
+        r = replies.get(action, {"ok": True})
+        if r is None:
+            raise httpx.ConnectError("down")
+        return r
+    a = SimpleNamespace(policy={"signin": {"required": True, "offline": "open"}}, enforce=True, client=SimpleNamespace(post=post), local=SimpleNamespace(has_session=True), tell_user=lambda k, **v: told.append((k, v)))
+    s = signin.SignIn(a)
+    s.fresh = False
+    s.clock, s.sent, s.replies, s.told, s.make = clock, sent, replies, told, lambda: signin.SignIn(a)
+
+    def on(remaining=3600, **k):
+        replies["sync"] = {"user": "Sok", "username": "sok", "remaining": remaining, "request": None, **k}
+        replies["login"] = {"ok": True, "state": replies["sync"]}
+    s.on = on
+
+    def wait(seconds, step=5):
+        for _ in range(seconds // step):
+            clock[0] += step
+            if replies.get("sync") and replies["sync"].get("remaining") is not None and s.person:
+                replies["sync"]["remaining"] -= step
+            s.tick()
+    s.wait = wait
+    return s
+
+
+def test_locked_until_someone_signs_in(seat):
+    seat.replies["sync"] = {"user": None, "why": ""}
+    seat.tick()
+    assert seat.locked
+    seat.replies["login"] = {"ok": False, "code": "too_early", "at": "08:00"}
+    assert seat.do("login", {"username": "sok", "password": "x"}) == {"ok": False, "code": "too_early", "at": "08:00"} and seat.locked
+    seat.on(720)
+    assert seat.do("login", {"username": "sok", "password": "x"})["ok"] and not seat.locked
+    seat.wait(660)
+    assert [v["n"] for k, v in seat.told if k == "time_left"] == [10, 5, 1]
+    assert 600 <= sum(b["seconds"] for a, b in seat.sent if a == "sync") <= 660
+    seat.replies["sync"] = {"user": None, "why": "used_up"}
+    seat.wait(60)
+    assert seat.locked and seat.view()["why"] == "used_up"
+
+
+def test_time_goes_on_without_the_server_and_ends(seat):
+    seat.on(300)
+    seat.do("login", {"username": "sok"})
+    seat.replies["sync"] = None
+    seat.wait(200)
+    assert seat.person and 95 <= seat.left <= 105 and seat.unsent >= 195
+    seat.wait(120)
+    assert not seat.person
+    assert seat.offline and not seat.locked  # "open": nobody could sign in now
+    seat.agent.policy["signin"]["offline"] = "locked"
+    assert seat.locked
+
+
+def test_an_approved_request_is_told_and_warns_again(seat):
+    seat.on(400, request={"id": 1, "status": "pending", "minutes": 30})
+    seat.do("login", {"username": "sok"})
+    seat.wait(20)
+    seat.on(2100, request={"id": 1, "status": "approved", "minutes": 30})
+    seat.sync()
+    assert ("time_approved", {"n": 30}) in seat.told and not seat.warned
+    seat.wait(1600)
+    assert [v["n"] for k, v in seat.told if k == "time_left"].count(10) == 1
+
+
+def test_restart_of_agent_keeps_the_person_but_restart_of_machine_does_not(seat, monkeypatch):
+    from crosslab_agent import signin
+    seat.on()
+    seat.do("login", {"username": "sok"})
+    seat.wait(30)
+    again = seat.make()
+    assert again.person["username"] == "sok" and not again.fresh
+    monkeypatch.setattr(signin.psutil, "boot_time", lambda: time.time() + 9999)
+    after = seat.make()
+    assert after.person is None and after.fresh
+    seat.replies["sync"] = {"user": None, "why": ""}
+    after.tick()
+    assert ("logout", {}) in seat.sent and after.locked
+
+
+def test_leaving_the_desktop_signs_out_and_observe_only_never_locks(seat):
+    seat.on()
+    seat.do("login", {"username": "sok"})
+    seat.agent.local.has_session = False
+    seat.wait(60)
+    assert seat.person
+    seat.wait(60)
+    assert not seat.person and seat.sent[-1][0] == "logout" or any(a == "logout" for a, _ in seat.sent)
+    seat.agent.enforce = False
+    assert not seat.locked
+
+
+# ---------- program icons ----------
+def test_where_windows_keeps_an_icon():
+    from crosslab_agent.icons import split_windows
+    assert split_windows(r'"C:\Program Files\App\app.exe",0') == (r"C:\Program Files\App\app.exe", 0)
+    assert split_windows(r"C:\Program Files (x86)\App, Inc\app.exe,-101") == (r"C:\Program Files (x86)\App, Inc\app.exe", -101)
+    assert split_windows(r"C:\App\app.ico") == (r"C:\App\app.ico", 0) and split_windows("") == ("", 0)
+
+
+def test_linux_icons_from_the_menu(tmp_path, monkeypatch):
+    from PIL import Image
+    from crosslab_agent import icons
+    (tmp_path / "applications").mkdir()
+    (tmp_path / "applications/org.gnome.Calculator.desktop").write_text("[Desktop Entry]\nName=Calculator\nExec=env X=1 /usr/bin/gnome-calculator %U\nIcon=calc\n[Desktop Action new]\nName=Wrong\nIcon=wrong\n")
+    f = tmp_path / "icons/hicolor/128x128/apps/calc.png"
+    f.parent.mkdir(parents=True)
+    Image.new("RGB", (128, 128), "red").save(f)
+    monkeypatch.setattr(icons, "SHARES", [tmp_path])
+    got = icons._linux({"gnome-calculator": "", "libc6": ""})
+    assert list(got) == ["gnome-calculator"] and Image.open(__import__("io").BytesIO(got["gnome-calculator"])).size == (64, 64)
+
+
+def test_a_failing_icon_does_not_stop_the_inventory(monkeypatch):
+    from crosslab_agent import agent
+    a = agent.Agent.__new__(agent.Agent)
+    monkeypatch.setattr(agent.icons, "collect", lambda w: 1 / 0)
+    a._icons({"App": "/x"})
+
+
+def test_tray_app_restarts_after_an_agent_update(monkeypatch):
+    from crosslab_agent import session
+    class Stop(Exception): pass
+    def stop(*a): raise Stop
+    s, versions = session.Session(), ["1.0", None]
+    monkeypatch.setattr(session, "notify", lambda *a, **k: None)
+    monkeypatch.setattr(session, "idle_seconds", lambda: 0)
+    monkeypatch.setattr(session.time, "sleep", stop)
+    again = []
+    monkeypatch.setattr(s, "start_again", lambda: again.append(1))
+    for v, n in ((session.VERSION, 0), ("0.0.1", 1)):
+        monkeypatch.setattr(s, "call", lambda path, body: {"version": v, "do": [], "tracking": False, "org": "X"})
+        with pytest.raises(Stop):
+            s.loop()
+        assert len(again) == n

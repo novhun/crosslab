@@ -8,5 +8,6 @@
   "person": "Người",
   "action_e_g_device_isolate": "Hành động, ví dụ device.isolate",
   "who": "Ai",
-  "target": "Đối tượng"
+  "target": "Đối tượng",
+  "remote_sessions": "Phiên từ xa"
 }

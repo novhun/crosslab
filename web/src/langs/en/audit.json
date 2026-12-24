@@ -8,5 +8,6 @@
   "person": "Person",
   "action_e_g_device_isolate": "Action, e.g. device.isolate",
   "who": "Who",
-  "target": "Target"
+  "target": "Target",
+  "remote_sessions": "Remote sessions"
 }

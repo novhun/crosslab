@@ -70,9 +70,9 @@ class Client:
         if h.hexdigest() != sha256:
             raise RuntimeError("Checksum mismatch; the file was not used")
 
-    def websocket(self):
+    def websocket(self, path: str = "/ws"):
         from websockets.sync.client import connect
-        return connect(self.server.replace("https://", "wss://") + "/agent/v1/ws", ssl=self.ssl, additional_headers=self.headers, proxy=None, open_timeout=15)
+        return connect(self.server.replace("https://", "wss://") + "/agent/v1" + path, ssl=self.ssl, additional_headers=self.headers, proxy=None, open_timeout=15)
 
     @property
     def endpoint(self) -> tuple[str, int]:

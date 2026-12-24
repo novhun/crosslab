@@ -126,6 +126,42 @@ def update(_):
     print(f"Updated to {tag}. Restart the server.")
 
 
+def update_agents(a):
+    """Queues the update; every agent fetches it from the running server at its next contact, within a minute."""
+    from sqlalchemy import select
+
+    from .db import SessionLocal, engine
+    from .models import Command, Device
+    from .services import audit, updates
+    from .services.commands import find_devices, is_online, queue
+    from .services.migrate import status
+    if not status(engine)["up_to_date"]:
+        sys.exit("The server has not been started with this version yet. Start it (or restart it), then run this again.")
+    want = updates.agent_version()
+    with SessionLocal() as db:
+        every = select(Device).where(Device.revoked.is_(False), Device.kind == "agent").order_by(Device.hostname)
+        targets = [d for n in a.name for d in find_devices(db, n)] if a.name else list(db.scalars(every))
+        missing = [n for n in a.name if not find_devices(db, n)]
+        if missing:
+            sys.exit(f"No machine is called {', '.join(missing)}")
+        sent = 0
+        for d in targets:
+            waiting = db.scalar(select(Command.id).where(Command.device_id == d.id, Command.type == "update_agent", Command.status.in_(["queued", "running"])).limit(1))
+            if d.kind != "agent" or d.agent_version == want:
+                note = f"already {want}"
+            elif waiting:
+                note = "is updating already"
+            else:
+                queue(db, d, "update_agent", {"version": want, "sha256": updates.agent_update()[1]}, "server console")
+                sent += 1
+                note = f"{d.agent_version} -> {want}" + ("" if is_online(d) else ", when it is online again")
+            print(f"  {d.name:<32} {note}")
+        if sent:
+            audit.log(db, "server console", "job.update_agent", want, {"devices": sent})
+        db.commit()
+    print(f"{sent} update(s) sent. They take about a minute; the result is on each machine's page under Commands." if sent else "Nothing to do.")
+
+
 def main():
     p = argparse.ArgumentParser(prog="python -m app.cli")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -139,6 +175,9 @@ def main():
     c.set_defaults(fn=create_admin)
     sub.add_parser("check-update").set_defaults(fn=check_update)
     sub.add_parser("update").set_defaults(fn=update)
+    g = sub.add_parser("update-agents", help="update the agent on all machines, or on those named")
+    g.add_argument("name", nargs="*", help="name or IP address of a machine")
+    g.set_defaults(fn=update_agents)
     a = p.parse_args()
     try:
         a.fn(a)

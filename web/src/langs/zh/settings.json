@@ -96,5 +96,11 @@
   "all_versions": "所有版本",
   "move_to_another_engine": "迁移到其他引擎",
   "language_for_staff": "员工使用的语言",
-  "language_for_staff_help": "用于电脑上的消息、支持表单和手机页面。控制台语言由每个人在右上角自行选择。"
+  "language_for_staff_help": "用于电脑上的消息、支持表单和手机页面。控制台语言由每个人在右上角自行选择。",
+  "remote_access": "远程访问",
+  "allow_remote_terminals": "允许远程终端（管理员）",
+  "allow_remote_screens": "允许远程屏幕（IT 和管理员）",
+  "ask_before_screen": "显示屏幕前先询问使用者",
+  "ask_before_screen_help": "关闭时：仅通知使用者。适用于没有固定使用者的机房电脑，并请书面告知。",
+  "require_2fa": "远程访问必须启用两步登录"
 }

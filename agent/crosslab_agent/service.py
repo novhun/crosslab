@@ -102,6 +102,25 @@ def install() -> None:
         subprocess.Popen(["explorer.exe", str(launcher)])  # starts it as the signed-in user, without admin rights
 
 
+SESSION_TASK = r"""
+$a = New-ScheduledTaskAction -Execute $env:CL_PYW -Argument ('"' + $env:CL_FILE + '"')
+# The Users group as principal: it runs on the desktop of whoever is signed in, without administrator rights.
+$p = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
+$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+Register-ScheduledTask -TaskName 'CrossLab Session' -Action $a -Principal $p -Settings $s -Force | Out-Null
+Start-ScheduledTask -TaskName 'CrossLab Session'"""
+
+
+def start_session() -> None:
+    """Brings the tray app back on the desktop of the person who is signed in to the operating system."""
+    if SYSTEM == "windows":
+        run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", SESSION_TASK], env={**os.environ, "CL_PYW": str(Path(sys.executable).with_name("pythonw.exe")), "CL_FILE": str(HOME / "app" / "session.pyw")})
+    elif SYSTEM == "macos":
+        uid = os.stat("/dev/console").st_uid
+        if uid and SESSION_AGENT.exists():
+            run(["launchctl", "kickstart", f"gui/{uid}/{LABEL}.session"])
+
+
 def uninstall() -> None:
     from . import network
     if SYSTEM == "linux":
@@ -123,7 +142,7 @@ def uninstall() -> None:
         SESSION_AGENT.unlink(missing_ok=True)
     else:
         import winreg
-        run(["powershell", "-NoProfile", "-Command", "Stop-ScheduledTask 'CrossLab Agent'; Unregister-ScheduledTask 'CrossLab Agent' -Confirm:$false"])
+        run(["powershell", "-NoProfile", "-Command", "Stop-ScheduledTask 'CrossLab Agent'; Unregister-ScheduledTask 'CrossLab Agent' -Confirm:$false; Unregister-ScheduledTask 'CrossLab Session' -Confirm:$false"])
         try:
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.DeleteValue(k, "CrossLab")

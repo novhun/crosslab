@@ -15,10 +15,10 @@ from sqlalchemy.orm import Session
 
 from ..config import config, version
 from ..db import after_commit, as_dict, engine, get_db, now
-from ..models import (Alert, AuditLog, Command, Device, FileTransfer, IdlePeriod, InstalledSoftware, Job, MetricSample, NetworkHost,
-                      Package, Script, SoftwareLicense, Ticket, UsbDevice, UsbEvent, User)
+from ..models import (Alert, AppIcon, AuditLog, Command, Device, FileTransfer, IdlePeriod, InstalledSoftware, Job, MetricSample, NetworkHost,
+                      Package, Script, SoftwareLicense, Ticket, TimeRequest, UsbDevice, UsbEvent, User)
 from ..security import admin, client_ip, need_audit, operator, report_viewer, viewer
-from ..services import anomaly, audit, bot, ingest, notify, policy, productivity as work, router as mikrotik, settings, texts, updates
+from ..services import anomaly, audit, bot, icons, ingest, notify, policy, productivity as work, router as mikrotik, settings, texts, updates
 from ..services.commands import is_online, queue, wake_device
 from ..services.hub import hub
 from ..services.migrate import status as db_status
@@ -54,6 +54,7 @@ def overview(_: User = Depends(report_viewer), db: Session = Depends(get_db)):
     return {
         "devices": len(ds), "online": sum(map(is_online, ds)), "isolated": sum(d.isolated for d in ds), "alerts": sev, "os": os_count,
         "tickets": db.scalar(select(func.count(Ticket.id)).where(Ticket.status != "closed")),
+        "time_requests": db.scalar(select(func.count(TimeRequest.id)).where(TimeRequest.status == "pending")),
         "usb_blocked_24h": db.scalar(select(func.count(UsbEvent.id)).where(UsbEvent.action == "blocked", UsbEvent.at > since)),
         "unknown_hosts": db.scalar(select(func.count(NetworkHost.id)).where(NetworkHost.trusted.is_(False), NetworkHost.online.is_(True), NetworkHost.blocked.is_(False))),
         "traffic": [{"at": k, "sent": v[0], "recv": v[1]} for k, v in sorted(traffic.items())],
@@ -100,7 +101,17 @@ def software(_: User = Depends(viewer), db: Session = Depends(get_db)):
         for n, why in policy.unauthorized(db, ds[id], ns).items():
             rows[n]["unauthorized"] = why
             rows[n]["unauthorized_on"].append(ds[id].name)
-    return [{**r, "versions": sorted(r["versions"]), "count": len(r["devices"])} for r in sorted(rows.values(), key=lambda r: (not r["unauthorized"], r["name"].lower()))]
+    pictures = icons.digests(db)
+    return [{**r, "icon": pictures.get(r["name"].lower()), "versions": sorted(r["versions"]), "count": len(r["devices"])} for r in sorted(rows.values(), key=lambda r: (not r["unauthorized"], r["name"].lower()))]
+
+
+@router.get("/app-icons/{digest}")
+def app_icon(digest: str, _: User = Depends(viewer), db: Session = Depends(get_db)):
+    png = db.scalar(select(AppIcon.png).where(AppIcon.digest == digest).limit(1))
+    if not png:
+        raise HTTPException(404, "Not found")
+    # The address is made from the content, so it never changes.
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @router.get("/license-usage")

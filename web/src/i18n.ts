@@ -6,9 +6,9 @@ export type Lang = keyof typeof LANGUAGES;
 type Pages = {
   common: typeof import("./langs/en/common.json"); labels: typeof import("./langs/en/labels.json"); menu: typeof import("./langs/en/menu.json"); account: typeof import("./langs/en/account.json");
   alerts: typeof import("./langs/en/alerts.json"); audit: typeof import("./langs/en/audit.json"); device: typeof import("./langs/en/device.json"); devices: typeof import("./langs/en/devices.json");
-  dlp: typeof import("./langs/en/dlp.json"); home: typeof import("./langs/en/home.json"); jobs: typeof import("./langs/en/jobs.json"); lab: typeof import("./langs/en/lab.json");
+  computer_users: typeof import("./langs/en/computer_users.json"); dlp: typeof import("./langs/en/dlp.json"); home: typeof import("./langs/en/home.json"); jobs: typeof import("./langs/en/jobs.json"); lab: typeof import("./langs/en/lab.json");
   login: typeof import("./langs/en/login.json"); network: typeof import("./langs/en/network.json"); organization: typeof import("./langs/en/organization.json"); power: typeof import("./langs/en/power.json");
-  productivity: typeof import("./langs/en/productivity.json"); reports: typeof import("./langs/en/reports.json"); rules: typeof import("./langs/en/rules.json"); settings: typeof import("./langs/en/settings.json");
+  productivity: typeof import("./langs/en/productivity.json"); reports: typeof import("./langs/en/reports.json"); remote: typeof import("./langs/en/remote.json"); rules: typeof import("./langs/en/rules.json"); settings: typeof import("./langs/en/settings.json");
   software: typeof import("./langs/en/software.json"); tickets: typeof import("./langs/en/tickets.json");
 };
 

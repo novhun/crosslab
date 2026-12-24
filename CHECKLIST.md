@@ -1,8 +1,8 @@
-# CrossLab 1.2.0 – Checklist
+# CrossLab 1.5.0 – Checklist
 
 - ✅ មាន និងមានតេស្ត
 - 🟡 មាន ប៉ុន្តែមិនទាន់សាកលើឧបករណ៍ពិត
-- 🆕 បន្ថែមក្នុង 1.1.0 និង 1.2.0
+- 🆕 បន្ថែមក្នុង 1.1.0 ដល់ 1.5.0
 
 **Windows ទាំងមូលមិនទាន់សាកលើម៉ាស៊ីនពិត** ដូច្នេះមុខងារ agent លើ Windows ទាំងអស់គួរចាត់ទុកជា 🟡។
 
@@ -24,7 +24,7 @@
 | Hardware Inventory & Change Alert | ✅ | ម៉ាស៊ីន > គ្រឿងបន្លាស់ |
 | Real-time Performance | ✅ | រៀងរាល់ ៦០ វិនាទី។ macOS អានកម្តៅមិនបាន |
 | Predictive Alerts | ✅ | Disk > 90%, ព្យាករ Disk ពេញ, CPU ក្តៅ, ថ្ម |
-| Software Inventory & License | ✅ | កម្មវិធី និង License |
+| Software Inventory & License | ✅ | កម្មវិធី និង License។ Icon ពិត 🆕 (macOS ✅, Windows និង Linux 🟡) |
 
 ## ៣. Productivity
 
@@ -52,6 +52,8 @@
 | Shutdown, Restart, Lock | 🟡 | បញ្ជាពីចម្ងាយ |
 | Sleep | 🟡 🆕 | បញ្ជាពីចម្ងាយ |
 | Scheduled Power & WoL | 🟡 | កាលវិភាគបិទបើក |
+| Remote Terminal | ✅ / 🟡 🆕 | macOS ✅ (Linux ប្រើកូដដូចគ្នា)។ Windows 🟡 |
+| Remote Screen & Control | 🟡 🆕 | ត្រូវមានការយល់ព្រមពីអ្នកប្រើ។ មិនទាន់សាកលើអេក្រង់ពិត |
 | Remote Script | ✅ | បញ្ជាពីចម្ងាយ |
 | Software Deployment & Patching | ✅ | Linux ✅។ Windows និង macOS 🟡 |
 | Broadcast Messaging | ✅ | ទាំងអស់ ឬតាមផ្នែក |
@@ -62,6 +64,7 @@
 | មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
 | --- | --- | --- |
 | Department Policies | ✅ | ច្បាប់តាមផ្នែក |
+| គណនីអ្នកប្រើ និងម៉ោងប្រើ | ✅ / 🟡 🆕 | Login, ម៉ោងក្នុងមួយថ្ងៃ, ប្តូរពាក្យសម្ងាត់, ស្នើបន្ថែមម៉ោង។ Linux ✅។ Windows និង macOS 🟡 |
 | Time-Based Rules | ✅ 🆕 | ច្បាប់ដែលមានម៉ោងឈ្នះច្បាប់ពេញមួយថ្ងៃជានិច្ច ដូច្នេះ "អនុញ្ញាត ១២:០០–១៣:០០" ដំណើរការមិនថាបង្កើតមុន ឬក្រោយ |
 
 ## ៧. Security

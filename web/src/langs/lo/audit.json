@@ -8,5 +8,6 @@
   "person": "ຜູ້ເຮັດ",
   "action_e_g_device_isolate": "ການກະທຳ, ເຊັ່ນ device.isolate",
   "who": "ໃຜ",
-  "target": "ເປົ້າໝາຍ"
+  "target": "ເປົ້າໝາຍ",
+  "remote_sessions": "ການເຊື່ອມຕໍ່ທາງໄກ"
 }

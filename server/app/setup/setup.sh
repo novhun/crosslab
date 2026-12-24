@@ -47,15 +47,15 @@ install_python_macos() {
 install_packages_linux() { # Python, plus the firewall tool that cutting a machine off needs
   if have apt-get; then
     export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 python3-venv iptables >/dev/null
-  elif have dnf; then dnf install -y -q python3 iptables-nft >/dev/null
-  elif have yum; then yum install -y -q python3 iptables >/dev/null
+    apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 python3-venv python3-tk iptables >/dev/null
+  elif have dnf; then dnf install -y -q python3 python3-tkinter iptables-nft >/dev/null
+  elif have yum; then yum install -y -q python3 python3-tkinter iptables >/dev/null
   elif have zypper; then 
     # The plain python3 of openSUSE Leap 15 is too old; newer ones are packages of their own, named by version.
     zypper -nq install iptables >/dev/null
-    for v in 313 312 311; do zypper -nq install "python$v" >/dev/null 2>&1 && break; done
-  elif have pacman; then pacman -Sy --noconfirm --needed python iptables >/dev/null
-  elif have apk; then apk add -q python3 py3-pip iptables
+    for v in 313 312 311; do zypper -nq install "python$v" "python$v-tk" >/dev/null 2>&1 && break; done
+  elif have pacman; then pacman -Sy --noconfirm --needed python tk iptables >/dev/null
+  elif have apk; then apk add -q python3 py3-pip python3-tkinter iptables
   else die "No known package manager here. Install Python 3.9 or newer, then run this again."; fi
 }
 

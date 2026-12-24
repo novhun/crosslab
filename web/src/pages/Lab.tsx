@@ -7,6 +7,7 @@ import { api, bytes, useAct, useGet, when, type Row } from "../lib";
 import { FormModal, useCan, useDepartments } from "../ui";
 import { page } from "../i18n";
 import { JobModal } from "./Jobs";
+import { RemoteButtons } from "./RemoteStart";
 
 const t = page("lab");
 
@@ -161,6 +162,7 @@ function One({ item, row, router, box, onFly, onClose }: { item: Item; row: Row;
       {operator && agent && !phone && <Space wrap size={6}>
         {row.isolated ? <Button size="small" type="primary" onClick={() => act.mutate({ path: `/devices/${row.id}/release` })}>{t("reconnect")}</Button> : <Button size="small" danger onClick={() => setAsk("isolate")}>{t("cut_off_2")}</Button>}
         {item.online ? <>
+          <RemoteButtons device={row} size="small" />
           <Button size="small" onClick={() => run("lock").catch(() => null)}>{t("lock")}</Button>
           <Button size="small" onClick={() => setAsk("message")}>{t("lab_message")}</Button>
           <Button size="small" onClick={() => setAsk("screenshot")}>{t("screenshot")}</Button>

@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..models import AccessRule, CategoryRule, Device, SoftwarePolicy, UsbDevice
-from . import settings, texts
+from . import seats, settings, texts
 
 
 def matches(kind: str, pattern: str, value: str) -> bool:
@@ -66,6 +66,8 @@ def device_policy(db: Session, d: Device) -> dict:
         "screenshot": {"minutes": mon.screenshot_minutes, "start": mon.screenshot_start, "end": mon.screenshot_end} if periodic_screenshots(mon, d) else None,
         "clipboard": sorted(settings.ids(dlp.clipboard_words)) if dlp.clipboard_watch else None,
         "org_name": general.org_name,
+        "signin": {"required": seats.required(db, d), "offline": settings.get(db, "signin").offline},
+        "language": general.language,
         "texts": texts.load(general.language, "agent"),
         "rules": [{"kind": r.kind, "pattern": r.pattern, "action": r.action, "days": r.days, "start": r.start_time, "end": r.end_time}
                   for r in ordered([r for r in access if r.department_id]) + ordered([r for r in access if not r.department_id])],

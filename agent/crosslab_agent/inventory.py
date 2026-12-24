@@ -147,7 +147,7 @@ def _windows_sw() -> list[dict]:
                             except OSError:
                                 return ""
                         if val("DisplayName") and not val("SystemComponent"):
-                            out.append({"name": str(val("DisplayName")).strip(), "version": str(val("DisplayVersion")), "publisher": str(val("Publisher"))})
+                            out.append({"name": str(val("DisplayName")).strip(), "version": str(val("DisplayVersion")), "publisher": str(val("Publisher")), "icon": str(val("DisplayIcon"))})
         except OSError:
             continue
     return out
@@ -165,7 +165,7 @@ def _macos_sw() -> list[dict]:
                     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
                 except (OSError, ValueError, plistlib.InvalidFileException):
                     info = {}
-                out.append({"name": app.stem, "version": str(info.get("CFBundleShortVersionString", "")), "publisher": ".".join(str(info.get("CFBundleIdentifier", "")).split(".")[:2])})
+                out.append({"name": app.stem, "version": str(info.get("CFBundleShortVersionString", "")), "publisher": ".".join(str(info.get("CFBundleIdentifier", "")).split(".")[:2]), "icon": str(app)})
         except OSError:
             continue
     return out
@@ -186,6 +186,7 @@ def _linux_sw() -> list[dict]:
 
 
 def software() -> list[dict]:
+    """[{"name", "version", "publisher", "icon"}]; icon says where the program's icon is and stays on this machine."""
     return {"windows": _windows_sw, "macos": _macos_sw, "linux": _linux_sw}[SYSTEM]()
 
 

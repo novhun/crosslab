@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from .config import ROOT_DIR, config, version
 from .db import SessionLocal, engine
 from .models import User
-from .routers import agent, auth, crud, devices, hooks, mobile, network, operations, reports
+from .routers import agent, auth, crud, devices, hooks, mobile, network, operations, remote, reports, seats
 from .security import COOKIE, session_user
 from .services.hub import hub
 from .services.migrate import upgrade
@@ -57,7 +57,7 @@ async def guard(request: Request, call_next):
 
 
 api = APIRouter(prefix="/api")
-for r in (auth.router, devices.router, network.router, operations.router, reports.router, *crud.routers):
+for r in (auth.router, devices.router, network.router, operations.router, remote.router, reports.router, seats.router, *crud.routers):
     api.include_router(r)
 app.include_router(api)
 app.include_router(hooks.router)

@@ -59,5 +59,7 @@
   "custom": "តាមតម្រូវការ",
   "license_overuse": "License លើស",
   "license_expiry": "License ផុតកំណត់",
-  "update_available": "កំណែថ្មី"
+  "update_available": "កំណែថ្មី",
+  "time_request": "ស្នើបន្ថែមម៉ោង",
+  "signin_unavailable": "អេក្រង់ login"
 }

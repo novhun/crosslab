@@ -1,6 +1,7 @@
 """The main process: heartbeat, policy, enforcement and commands."""
 from __future__ import annotations
 
+import base64
 import io
 import json
 import logging
@@ -17,7 +18,7 @@ from pathlib import Path
 import httpx
 import psutil
 
-from . import VERSION, commands, inventory, network, rules, texts, watchdog
+from . import VERSION, commands, icons, inventory, network, remote, rules, signin, texts, watchdog
 from .client import Client
 from .local import LocalApi
 from .store import ALIVE, DATA, HOME, POLICY, TAMPER, Queue, is_admin, read_json, write
@@ -46,6 +47,8 @@ class Agent:
         self.pool = ThreadPoolExecutor(4, thread_name_prefix="command")
         self.usb = UsbGuard(self.emit, self.enforce)
         self.files = FileWatcher(self.queue.add, self.usb_serial)
+        self.seat = signin.SignIn(self)
+        self.no_tray_since = 0.0
         self.waiting_power: dict | None = None
         self.server_ip = ""
         self.next_shot = 0.0
@@ -123,6 +126,7 @@ class Agent:
         if policy != self.policy:
             self.policy = policy
             write(POLICY, json.dumps(policy))
+        self.seat.sync()  # an answer to a request, or signed out by IT
         for c in self.client.get("/commands").json():
             self.pool.submit(self.execute, c)
 
@@ -156,8 +160,22 @@ class Agent:
         self.stop.wait(10)
 
     def inventory_loop(self) -> None:
-        self.client.post("/inventory", {"hardware": inventory.hardware(), "software": inventory.software()})
+        found = inventory.software()
+        where = {s["name"]: s.pop("icon", "") for s in found}
+        r = self.client.post("/inventory", {"hardware": inventory.hardware(), "software": found})
+        self._icons({n: where[n] for n in r.get("icons", []) if n in where})
         self.stop.wait(3600)
+
+    def _icons(self, wanted: dict[str, str]) -> None:
+        """A decoration: whatever goes wrong here must not stop the inventory."""
+        try:
+            got = [{"name": n, "png": base64.b64encode(p).decode()} for n, p in icons.collect(wanted).items()] if wanted else []
+            for i in range(0, len(got), 50):
+                self.client.post("/icons", {"icons": got[i:i + 50]})
+            if wanted:
+                log.info("icons: %d of %d found", len(got), len(wanted))
+        except Exception as e:
+            log.warning("icons: %s: %s", type(e).__name__, e)
 
     def usb_loop(self) -> None:
         mounts = self.usb.step(self.policy)
@@ -169,6 +187,8 @@ class Agent:
     def guard_loop(self) -> None:
         self._power_when_idle()
         self._periodic_screenshot()
+        self.seat.tick()
+        self._keep_tray()
         watchdog.check_watchdog(self.queue.add)
         if self.enforce:
             self._isolation()
@@ -225,6 +245,17 @@ class Agent:
             self.tell_user("shutdown_minutes", n=w["delay"] // 60)
             commands.power("shutdown", w["delay"])
 
+    def _keep_tray(self) -> None:
+        """Where people must sign in, the program that shows the sign-in screen is started again when it is gone."""
+        if not self.seat.required or self.local.has_session:
+            self.no_tray_since = 0.0
+        elif not self.no_tray_since:
+            self.no_tray_since = time.time()
+        elif time.time() - self.no_tray_since > 20:
+            self.no_tray_since = time.time()
+            from .service import start_session
+            start_session()
+
     def _periodic_screenshot(self) -> None:
         """When an admin switched it on: during the set hours, and only while someone is working."""
         s = self.policy.get("screenshot")
@@ -247,6 +278,10 @@ class Agent:
                 result = (1, "This machine only observes (installed with --no-enforce, or not as administrator); nothing was changed")
             elif kind == "screenshot":
                 return self._ask_screenshot(c)
+            elif kind == "remote":
+                # Its own thread: a session lasts long, and other commands must go on.
+                threading.Thread(target=self._remote, args=(p,), daemon=True, name="remote").start()
+                result = (0, f"{p['kind']} session for {p.get('by', '')}: {p.get('reason', '')}")
             elif kind == "update_agent":
                 return self._update(c)
             elif kind in ("message", "lock"):
@@ -269,6 +304,12 @@ class Agent:
             log.exception("command %s failed", kind)
             result = (1, f"{type(e).__name__}: {e}")
         self.report(c["id"], result[0] == 0, *result)
+
+    def _remote(self, p: dict) -> None:
+        try:
+            remote.run(self, p)
+        except Exception as e:
+            log.warning("remote %s ended: %s: %s", p.get("kind"), type(e).__name__, e)
 
     def report(self, id: str, ok: bool, code: int, output: str) -> None:
         # The work is done and cannot be repeated, so keep trying to deliver the result.

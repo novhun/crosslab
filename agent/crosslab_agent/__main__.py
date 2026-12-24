@@ -14,6 +14,8 @@ def main() -> int:
     e.add_argument("--no-enforce", action="store_true", help="observe only: never block, close, isolate, install or shut down")
     for name in ("run", "watchdog", "session", "install", "uninstall", "status"):
         sub.add_parser(name)
+    w = sub.add_parser("window", help="used by the tray app")
+    w.add_argument("mode", choices=["lock", "time"])
     a = p.parse_args()
 
     if a.cmd == "run":
@@ -22,6 +24,9 @@ def main() -> int:
     if a.cmd == "watchdog":
         from .watchdog import main as run
         return run()
+    if a.cmd == "window":
+        from .windows import main as run
+        return run(a.mode)
     if a.cmd == "session":
         from .session import main as run
         return run()

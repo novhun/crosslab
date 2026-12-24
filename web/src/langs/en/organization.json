@@ -11,5 +11,6 @@
   "cannot_be_changed": "Cannot be changed",
   "operators_control_machines": "Operators control machines · auditors read the audit log · HR / managers see only reports and productivity · viewers only look",
   "empty_keep_the_current_one": "Empty = keep the current one",
-  "active": "Active"
+  "active": "Active",
+  "computer_users": "Computer users"
 }

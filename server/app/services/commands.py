@@ -13,7 +13,7 @@ from .hub import hub
 
 ONLINE_SECONDS = 90
 # Commands that would be a nasty surprise if a machine picked them up hours later.
-SHORT_LIVED = {"shutdown": 10, "restart": 10, "lock": 10, "sleep": 10, "message": 60, "screenshot": 5, "wol_relay": 2}
+SHORT_LIVED = {"shutdown": 10, "restart": 10, "lock": 10, "sleep": 10, "message": 60, "screenshot": 5, "remote": 1, "wol_relay": 2}
 
 
 def is_online(d: Device) -> bool:

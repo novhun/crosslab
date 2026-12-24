@@ -7,8 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
-from ..models import Alert, Device, NetworkHost, Ticket
-from . import audit, discovery, settings
+from ..models import Alert, ComputerUser, Device, NetworkHost, Ticket, TimeRequest
+from . import audit, discovery, seats, settings
 from .commands import find_devices, is_online, queue, set_isolated, wake_device
 
 log = logging.getLogger("crosslab.bot")
@@ -25,7 +25,10 @@ HELP = """CrossLab commands
 /restart <ip|name>  restart (5 minute warning)
 /message <ip|name> <text>  show a message
 /shutdown <ip|name>  shut down (5 minute warning)
-/wake <ip|name>  Wake-on-LAN"""
+/wake <ip|name>  Wake-on-LAN
+/requests  who asks for more time
+/approve <number> [minutes]  give it
+/deny <number>  refuse it"""
 
 
 def _line(d: Device) -> str:
@@ -58,6 +61,21 @@ def handle(db: Session, text: str, actor: str) -> str:
     if cmd == "hosts":
         rows = list(db.scalars(select(NetworkHost).where(NetworkHost.online.is_(True)).order_by(NetworkHost.trusted, NetworkHost.ip).limit(60)))
         return "\n".join(f"{'⛔' if h.blocked else '✅' if h.trusted else '❓'} {h.ip} {h.label or h.hostname or h.vendor}" for h in rows) or "Nothing found yet. Send /scan first."
+    if cmd == "requests":
+        rows = db.scalars(select(TimeRequest).where(TimeRequest.status == "pending").order_by(TimeRequest.id))
+        return "\n".join(f"{r.id}: {db.get(ComputerUser, r.user_id).username}, {r.minutes} min. {r.reason}" for r in rows) or "Nobody is waiting."
+    if cmd in ("approve", "deny"):
+        number, _, minutes = arg.partition(" ")
+        r = db.get(TimeRequest, int(number)) if number.isdigit() else None
+        if not r or minutes.strip() and not (minutes.strip().isdigit() and 1 <= int(minutes) <= 720):
+            return f"Usage: /{cmd} <number>{' [minutes, 1 to 720]' if cmd == 'approve' else ''}. Send /requests for the list."
+        try:
+            seats.decide(db, r, actor, 0 if cmd == "deny" else int(minutes or r.minutes))
+        except ValueError as e:
+            return str(e)
+        audit.log(db, actor, f"bot.{cmd}", f"#{r.id}", {"command": text[:200]})
+        db.commit()
+        return f"✅ {r.granted} minutes given." if r.granted else "Refused."
     if cmd not in ("device", "block", "unblock", "shutdown", "restart", "lock", "message", "wake"):
         return HELP
     if not arg:

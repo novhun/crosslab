@@ -89,15 +89,28 @@ def _zip(files) -> bytes:
     return buf.getvalue()
 
 
-@lru_cache(1)
+def _changed() -> int:
+    """Newest change among the agent's files: a new version on disk is handed out without restarting the server."""
+    return max(p.stat().st_mtime_ns for p in (AGENT_DIR / "crosslab_agent").glob("*.py"))
+
+
 def agent_update() -> tuple[bytes, str]:
     """(zip of the agent's Python package, sha256)"""
+    return _agent_update(_changed())
+
+
+@lru_cache(1)
+def _agent_update(_: int) -> tuple[bytes, str]:
     data = _zip((f"crosslab_agent/{p.name}", p) for p in sorted((AGENT_DIR / "crosslab_agent").glob("*.py")))
     return data, hashlib.sha256(data).hexdigest()
 
 
-@lru_cache(1)
 def agent_installer() -> bytes:
+    return _agent_installer(_changed())
+
+
+@lru_cache(1)
+def _agent_installer(_: int) -> bytes:
     skip = {"__pycache__", ".pytest_cache", ".venv", "tests"}
     return _zip((f"crosslab-agent/{p.relative_to(AGENT_DIR)}", p) for p in sorted(AGENT_DIR.rglob("*")) if p.is_file() and not skip & set(p.parts))
 

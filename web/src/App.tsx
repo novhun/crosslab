@@ -47,12 +47,13 @@ class PageError extends Component<{ at: string; children: ReactNode }, { at?: st
 
 // three.js is large, so it only loads with this page.
 const Lab = lazy(() => import("./pages/Lab"));
+const Remote = lazy(() => import("./pages/Remote"));
 
 export const Logo = ({ size = 38 }) => <img src={size > 48 ? logoLarge : logo} width={size} height={size} alt="" />;
 
 // Which queries a nudge from the server makes stale.
 const TOPICS: Record<string, string[]> = {
-  devices: ["/devices", "/overview", "/network"], hosts: ["/hosts", "/overview"], alerts: ["/alerts", "/overview"], commands: ["/jobs", "/devices/"], events: ["/usb-events", "/file-transfers", "/overview", "/devices/"], tickets: ["/tickets", "/overview"],
+  devices: ["/devices", "/overview", "/network"], hosts: ["/hosts", "/overview"], alerts: ["/alerts", "/overview"], commands: ["/jobs", "/devices/"], events: ["/usb-events", "/file-transfers", "/overview", "/devices/"], tickets: ["/tickets", "/overview"], software: ["/software", "/devices/"], seats: ["/computer-users", "/time-requests", "/seat-sessions", "/overview"],
 };
 
 function useLive(on: boolean) {
@@ -130,7 +131,7 @@ function Shell({ user, version, dark, toggleTheme }: { user: Row; version: strin
       productivity,
       ...(admin ? [reports] : []),
     ]),
-    ...(admin ? group("g-system", t("system"), [item("/organization", <TeamOutlined />, t("departments_users")), item("/settings", <SettingOutlined />, t("settings"))]) : []),
+    ...(RANK[user.role] >= 2 ? group("g-system", t("system"), [item("/organization", <TeamOutlined />, t("departments_users"), overview?.time_requests), ...(admin ? [item("/settings", <SettingOutlined />, t("settings"))] : [])]) : []),
   ];
   return (
     <Layout style={{ minHeight: "100vh" }}>
@@ -156,6 +157,7 @@ function Shell({ user, version, dark, toggleTheme }: { user: Row; version: strin
             {!manager && <>
             <Route path="/devices" element={<Devices />} />
             <Route path="/lab" element={<Suspense fallback={<Spin size="large" />}><Lab dark={dark} /></Suspense>} />
+            <Route path="/remote" element={<Suspense fallback={<Spin size="large" />}><Remote /></Suspense>} />
             <Route path="/network" element={<Network />} />
             <Route path="/devices/:id" element={<Device />} />
             <Route path="/alerts" element={<Alerts />} />
@@ -167,7 +169,7 @@ function Shell({ user, version, dark, toggleTheme }: { user: Row; version: strin
             <Route path="/rules" element={<Rules />} />
             </>}
             {["admin", "auditor"].includes(user.role) && <Route path="/audit" element={<Audit />} />}
-            {RANK[user.role] >= 3 && <Route path="/organization" element={<Organization />} />}
+            {RANK[user.role] >= 2 && <Route path="/organization" element={<Organization />} />}
             {RANK[user.role] >= 3 && <Route path="/settings" element={<Settings />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes></PageError>

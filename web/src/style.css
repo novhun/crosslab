@@ -60,3 +60,12 @@ pre.output { background: #14171c; color: #e6e9ee; padding: 12px; border-radius: 
 .sider .ant-layout-sider-children { display: flex; flex-direction: column; min-height: 0; }
 .sider .brand { flex: none; box-sizing: border-box; }
 .sider .side { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: 8px; scrollbar-width: thin; }
+.remote-term { height: calc(100vh - 260px); min-height: 320px; padding: 10px; border-radius: 10px; background: #14171c; box-sizing: border-box; }
+.remote-term > div { height: 100%; }
+.remote-screen { position: relative; display: grid; place-items: center; border-radius: 10px; overflow: hidden; background: #0b0d11; }
+.remote-screen canvas { max-width: 100%; max-height: calc(100vh - 260px); outline: none; touch-action: none; }
+.remote-screen:fullscreen canvas { max-height: 100vh; }
+.remote-keys { position: absolute; pointer-events: none; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; top: 50%; left: 50%; }
+.app-name { display: inline-flex; align-items: center; gap: 10px; }
+.app-name img { flex: none; object-fit: contain; }
+.app-name i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: #fff; font: 600 14px/1 system-ui, sans-serif; }

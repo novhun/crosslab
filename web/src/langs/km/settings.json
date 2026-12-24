@@ -96,5 +96,11 @@
   "all_versions": "កំណែទាំងអស់",
   "move_to_another_engine": "ប្តូរទៅ Database ផ្សេង",
   "language_for_staff": "ភាសាសម្រាប់បុគ្គលិក",
-  "language_for_staff_help": "សារលើកុំព្យូទ័រ ទម្រង់ជំនួយ និងទំព័រទូរសព្ទ។ ភាសា Dashboard ម្នាក់ៗជ្រើសដោយខ្លួនឯងនៅខាងលើស្តាំ។"
+  "language_for_staff_help": "សារលើកុំព្យូទ័រ ទម្រង់ជំនួយ និងទំព័រទូរសព្ទ។ ភាសា Dashboard ម្នាក់ៗជ្រើសដោយខ្លួនឯងនៅខាងលើស្តាំ។",
+  "remote_access": "ការចូលពីចម្ងាយ",
+  "allow_remote_terminals": "អនុញ្ញាត terminal ពីចម្ងាយ (admin)",
+  "allow_remote_screens": "អនុញ្ញាតអេក្រង់ពីចម្ងាយ (IT និង admin)",
+  "ask_before_screen": "សួរអ្នកប្រើមុនបង្ហាញអេក្រង់",
+  "ask_before_screen_help": "បិទ៖ ពួកគេគ្រាន់តែទទួលដំណឹង។ ប្រើសម្រាប់ម៉ាស៊ីន Lab ដែលគ្មានអ្នកប្រើប្រចាំ ហើយជូនដំណឹងជាលាយលក្ខណ៍អក្សរ។",
+  "require_2fa": "ត្រូវមាន 2FA ដើម្បីចូលពីចម្ងាយ"
 }

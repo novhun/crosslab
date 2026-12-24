@@ -162,6 +162,8 @@ def events(db: Session, d: Device, batch: list[dict], at: datetime) -> None:
             db.add(IdlePeriod(device_id=d.id, day=str(e["day"])[:10], start=when, seconds=max(0, min(int(e["seconds"]), 86400))))
         elif kind == "tamper":
             raise_alert(db, "agent_tamper", "critical", "Someone tampered with the agent", str(e.get("detail") or "")[:500], d, str(e.get("detail"))[:100])
+        elif kind == "signin_unavailable":
+            raise_alert(db, "signin_unavailable", "critical", "The sign-in screen cannot be shown on this machine", str(e.get("detail") or "")[:300], d)
         elif kind == "app_blocked":
             raise_alert(db, "app_blocked", "info", f"Blocked app closed: {str(e.get('app'))[:100]}", "", d, str(e.get("app"))[:100])
 

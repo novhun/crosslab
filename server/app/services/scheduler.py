@@ -9,8 +9,8 @@ from sqlalchemy import delete, select
 
 from ..config import config
 from ..db import SessionLocal, now
-from ..models import ActivityDay, ActivityLog, Command, Device, IdlePeriod, InstalledSoftware, MetricSample, PowerSchedule, Report, Screenshot, SoftwareLicense, UserSession
-from . import anomaly, audit, bot, discovery, reports, router, settings, updates
+from ..models import ActivityDay, ActivityLog, Command, Device, IdlePeriod, InstalledSoftware, MetricSample, PowerSchedule, Report, Screenshot, SeatSession, TimeRequest, SoftwareLicense, UserSession
+from . import anomaly, audit, bot, discovery, remote, reports, router, seats, settings, updates
 from .alerts import clear_alert, raise_alert
 from .commands import is_online, queue, wake_device
 from .policy import matches
@@ -81,6 +81,10 @@ def daily(db) -> None:
     for s in db.scalars(select(Screenshot).where(Screenshot.at < now() - timedelta(days=r.screenshots_days))):
         config.path("screenshots", s.filename).unlink(missing_ok=True)
         db.delete(s)
+    seats.clean_up(db)
+    db.execute(delete(SeatSession).where(SeatSession.day < old))
+    db.execute(delete(TimeRequest).where(TimeRequest.day < old))
+    remote.clean_up(db, r.screenshots_days)
     db.execute(delete(ActivityLog).where(ActivityLog.at < now() - timedelta(days=r.history_days)))
     for x in db.scalars(select(Report).where(Report.created_at < now() - timedelta(days=r.reports_days))):
         reports.remove_files(x)

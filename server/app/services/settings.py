@@ -81,6 +81,22 @@ class Monitoring(BaseModel):
         return hhmm(v)
 
 
+class SignIn(BaseModel):
+    """People sign in with a computer user before they can use a machine."""
+    enabled: bool = False
+    department_id: int | None = None
+    # When the server cannot be reached nobody can sign in. Open: the machine stays usable; locked: it does not.
+    offline: str = Field("open", pattern="^(open|locked)$")
+
+
+class Remote(BaseModel):
+    terminal: bool = True
+    screen: bool = True
+    # The person at the machine must accept before anyone sees the screen. They are told in any case.
+    ask_user: bool = True
+    require_2fa: bool = False
+
+
 class Network(BaseModel):
     scan_enabled: bool = False
     scan_minutes: int = Field(5, ge=1, le=1440)
@@ -198,7 +214,7 @@ class Retention(BaseModel):
 
 
 SECTIONS = {"general": General, "health": Health, "dlp": Dlp, "productivity": Productivity, "monitoring": Monitoring, "software": Software,
-            "network": Network, "router": Router, "reports": Reports,
+            "remote": Remote, "signin": SignIn, "network": Network, "router": Router, "reports": Reports,
             "notify": Notify, "telegram": Telegram, "slack": Slack, "discord": Discord, "email": Email,
             "updates": Updates, "retention": Retention}
 SECRETS = {"telegram": ["token"], "slack": ["webhook_url", "signing_secret"], "discord": ["webhook_url"], "email": ["password"], "router": ["password"]}

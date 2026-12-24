@@ -1,7 +1,7 @@
 import { Tabs, Tag, Tooltip } from "antd";
 import { useGet, type Row } from "../lib";
 import { page } from "../i18n";
-import { Badge, Crud, Grid, Head, useDepartments } from "../ui";
+import { AppName, Badge, Crud, Grid, Head, useDepartments } from "../ui";
 
 const t = page("software");
 
@@ -11,7 +11,7 @@ export default function Software() {
   const dept = useDepartments();
   const bad = data?.filter((r) => r.unauthorized) ?? [];
   const cols = [
-    { title: t("name"), dataIndex: "name" }, { title: t("publisher"), dataIndex: "publisher" }, { title: t("software_machines"), dataIndex: "count", sorter: (a: Row, b: Row) => a.count - b.count, render: (v: number, r: Row) => <Tooltip title={r.devices.join(", ")}>{v}</Tooltip> }, { title: t("versions"), dataIndex: "versions", render: (v: string[]) => v.slice(0, 3).join(", ") + (v.length > 3 ? "…" : "") },
+    { title: t("name"), dataIndex: "name", sorter: (a: Row, b: Row) => a.name.localeCompare(b.name), render: (v: string, r: Row) => <AppName name={v} icon={r.icon} /> }, { title: t("publisher"), dataIndex: "publisher" }, { title: t("software_machines"), dataIndex: "count", sorter: (a: Row, b: Row) => a.count - b.count, render: (v: number, r: Row) => <Tooltip title={r.devices.join(", ")}>{v}</Tooltip> }, { title: t("versions"), dataIndex: "versions", render: (v: string[]) => v.slice(0, 3).join(", ") + (v.length > 3 ? "…" : "") },
   ];
   return (
     <>

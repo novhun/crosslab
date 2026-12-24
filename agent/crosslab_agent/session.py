@@ -20,7 +20,7 @@ from pathlib import Path
 
 import httpx
 
-from . import VERSION, texts
+from . import VERSION, desktop, texts, windows
 from .logo import PNG
 from .store import SESSION, SYSTEM, read_json, run
 
@@ -180,6 +180,12 @@ class Session:
         self.sees: list[str] | None = None  # unknown until the agent has answered
         self.clip_seen = ""
         self.texts: dict | None = None
+        self.watched_by = ""     # who sees the screen right now
+        self.stop_watching = False
+        self.seat: dict = {}
+        self.lock_window: subprocess.Popen | None = None
+        self.time_window: subprocess.Popen | None = None
+        self.told_unavailable = False
         self.icon = None
         self.org = TITLE
         self.connected = False
@@ -202,6 +208,9 @@ class Session:
                     self.texts = r.get("texts")
                     if self.icon:
                         self.icon.update_menu()
+                if r.get("version", VERSION) != VERSION and not self.watched_by:
+                    self.start_again()
+                self.show_seat(r.get("seat") or {})
                 self.announce(r.get("sees", []))
                 if r.get("clipboard") is not None:
                     self.check_clipboard(r["clipboard"], app or foreground_app())
@@ -217,6 +226,12 @@ class Session:
         line = lambda t: texts.say(t, key, list=", ".join(texts.say(t, f"sees_{k}") for k in known), **values)
         own, en = line(self.texts), line(None)
         return own if own == en else f"{own}\n{en}"
+
+    def start_again(self) -> None:
+        """The agent was updated; this program still runs the old code."""
+        if SYSTEM != "macos":  # there launchd starts it again by itself
+            subprocess.Popen([sys.executable, "-m", "crosslab_agent", "session"], env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent.parent)})
+        os._exit(0)
 
     def announce(self, sees: list[str]) -> None:
         """Everyone who uses this computer is told once about each kind of monitoring that was switched on."""
@@ -247,12 +262,89 @@ class Session:
             notify(a["text"], self.icon)
         elif a["type"] == "lock":
             lock_screen()
+        elif a["type"] == "remote_screen":
+            self.remote_screen(a)
         elif a["type"] == "screenshot":
             notify(texts.both(self.texts, "screenshot", by=a["by"], reason=a["reason"]), self.icon, quiet=a.get("auto", False))
             try:
                 self.call("/session/screenshot", {"command_id": a["command_id"], "image": capture()})
             except Exception as e:
                 self.call("/session/screenshot", {"command_id": a["command_id"], "error": f"The screenshot failed: {type(e).__name__}"})
+
+    def remote_screen(self, a: dict) -> None:
+        """Shows the screen to someone from IT, after the person here agreed. They can end it at any time."""
+        t = lambda key: texts.say(self.texts, key)
+        who = {"by": a["by"], "reason": a["reason"]}
+        send = lambda d: self.call("/session/screen", d)
+        if a.get("ask", True):
+            answer = desktop.ask(self.org, texts.both(self.texts, "remote_ask", **who), t("remote_yes"), t("remote_no"))
+            if not answer:
+                send({"state": "denied" if answer is False else "cannot_ask"})
+                return
+        camera = desktop.Camera()
+        try:
+            image = camera.take(0)
+        except Exception as e:
+            print(f"screen: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            send({"state": "no_picture"})
+            return
+        self.watched_by, self.stop_watching, hands = a["by"], False, None
+        self.refresh_tray()
+        notify(texts.both(self.texts, "remote_started", **who), self.icon, quiet=True)
+        state = {"state": "accepted", "monitors": camera.monitors}
+        try:
+            while True:
+                if self.stop_watching:
+                    send({"state": "stopped"})
+                    break
+                r = send({**state, "image": base64.b64encode(image).decode() if image else None})
+                state = {}
+                if not r["go"]:
+                    break
+                if r["input"]:
+                    hands = hands or desktop.Hands(camera)
+                    hands.play(r["input"])
+                time.sleep(0.08)
+                image = camera.take(r["monitor"])
+        finally:
+            if hands:
+                hands.release()
+            self.watched_by = ""
+            self.refresh_tray()
+            notify(texts.both(self.texts, "remote_ended"), self.icon, quiet=True)
+
+    def window(self, mode: str) -> subprocess.Popen:
+        return subprocess.Popen([sys.executable, "-m", "crosslab_agent", "window", mode], env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent.parent)})
+
+    def show_seat(self, seat: dict) -> None:
+        """Puts the sign-in screen up when the agent says so. It goes away by itself."""
+        changed = bool(self.seat.get("person")) != bool(seat.get("person")) or self.seat.get("required") != seat.get("required")
+        self.seat = seat
+        if changed and self.icon:
+            self.icon.update_menu()
+        if not seat.get("locked"):
+            return
+        w = self.lock_window
+        if w and w.poll() is None:
+            return
+        if w and w.returncode == windows.CANNOT_SHOW:
+            if not self.told_unavailable:
+                self.told_unavailable = True
+                self.call("/session/seat/unavailable", {"detail": "Python on this machine has no tkinter (on Linux: install python3-tk)"})
+            return
+        self.lock_window = self.window("lock")
+
+    def my_time(self, *_) -> None:
+        if not self.time_window or self.time_window.poll() is not None:
+            self.time_window = self.window("time")
+
+    def refresh_tray(self) -> None:
+        if self.icon:
+            self.icon.title = texts.say(self.texts, "remote_watching", by=self.watched_by) if self.watched_by else TITLE
+            self.icon.update_menu()
+
+    def end_remote(self, *_) -> None:
+        self.stop_watching = True
 
     def support(self, *_) -> None:
         try:
@@ -276,7 +368,9 @@ class Session:
             img = Image.open(io.BytesIO(base64.b64decode(PNG)))
             self.icon = pystray.Icon("crosslab", img, TITLE, pystray.Menu(
                 pystray.MenuItem(lambda _: texts.say(self.texts, "menu_support"), self.support, default=True),
+                pystray.MenuItem(lambda _: texts.say(self.texts, "menu_time"), self.my_time, visible=lambda _: bool(self.seat.get("person"))),
                 pystray.MenuItem(lambda _: texts.say(self.texts, "menu_about"), self.about),
+                pystray.MenuItem(lambda _: texts.say(self.texts, "remote_stop", by=self.watched_by), self.end_remote, visible=lambda _: bool(self.watched_by)),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem(lambda _: f"{self.org} · {VERSION} · {'●' if self.connected else '○'}", None, enabled=False)))
             self.icon.run()

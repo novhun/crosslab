@@ -509,3 +509,44 @@ def test_staff_language(admin, enroll, join):
     t = admin.get("/api/tickets").json()[0]
     admin.put(f"/api/tickets/{t['id']}", json={"title": t["title"], "status": "closed"})
     assert pc.get("/agent/v1/commands").json()[0]["payload"]["text"] == f"ຄຳຮ້ອງ #{t['id']} ປິດແລ້ວ: Printer"
+
+
+# ---------- program icons ----------
+def test_program_icons(admin, enroll, db):
+    from PIL import Image
+    from app.models import AppIcon
+
+    def png(color="red", size=(64, 64), fmt="PNG"):
+        b = io.BytesIO()
+        Image.new("RGB", size, color).save(b, fmt)
+        return base64.b64encode(b.getvalue()).decode()
+    a, b = enroll("A"), enroll("B")
+    have = lambda c, *names: c.post("/agent/v1/inventory", json={"hardware": {}, "software": [{"name": n, "version": "1"} for n in names]}).json()["icons"]
+    send = lambda c, name, data: c.post("/agent/v1/icons", json={"icons": [{"name": name, "png": data}]}).json()["stored"]
+    assert have(a, "Chrome", "Word") == ["Chrome", "Word"]
+    assert send(a, "Chrome", png()) == 1
+    assert have(b, "CHROME", "Excel") == ["Excel"]  # one machine is enough
+    assert send(b, "chrome", png("blue")) == 0 and send(b, "Word", png()) == 0  # already there; not installed on B
+    for bad in ("####", base64.b64encode(b"<svg onload=alert(1)>").decode(), png(fmt="GIF"), png(size=(4000, 4000))):
+        assert send(b, "Excel", bad) == 0
+    row = next(r for r in admin.get("/api/software").json() if r["name"].lower() == "chrome")
+    r = admin.get(f"/api/app-icons/{row['icon']}")
+    assert r.headers["content-type"] == "image/png" and "immutable" in r.headers["cache-control"] and r.content.startswith(b"\x89PNG")
+    assert next(s for s in admin.get(f"/api/devices/{a.id}").json()["software"] if s["name"] == "Chrome")["icon"] == row["icon"]
+    assert admin.get("/api/app-icons/nothing").status_code == 404 and len(list(db.scalars(select(AppIcon)))) == 1
+    from app.main import app
+    assert TestClient(app).get(f"/api/app-icons/{row['icon']}").status_code == 401
+
+
+def test_update_agents_from_the_console(admin, enroll, db, capsys):
+    from app import cli
+    from app.services import updates
+    a, b = enroll("PC-1"), enroll("PC-2", ip="192.168.1.51")
+    cli.update_agents(SimpleNamespace(name=["192.168.1.51"]))
+    assert a.get("/agent/v1/commands").json() == []
+    (c,) = b.get("/agent/v1/commands").json()
+    assert c["type"] == "update_agent" and c["payload"] == {"version": updates.agent_version(), "sha256": hashlib.sha256(b.get("/agent/v1/update").content).hexdigest()}
+    cli.update_agents(SimpleNamespace(name=[]))
+    assert "updating already" in capsys.readouterr().out and len(a.get("/agent/v1/commands").json()) == 1
+    with pytest.raises(SystemExit):
+        cli.update_agents(SimpleNamespace(name=["nobody"]))

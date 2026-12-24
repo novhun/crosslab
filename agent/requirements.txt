@@ -5,3 +5,5 @@ cryptography>=43
 Pillow>=10
 pystray>=0.19
 scapy>=2.5
+mss>=9
+pywinpty>=2; sys_platform == "win32"

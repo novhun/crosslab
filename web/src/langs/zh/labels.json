@@ -59,5 +59,7 @@
   "custom": "按需",
   "license_overuse": "许可证",
   "license_expiry": "许可证",
-  "update_available": "更新"
+  "update_available": "更新",
+  "time_request": "延时申请",
+  "signin_unavailable": "登录屏幕"
 }

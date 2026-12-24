@@ -38,6 +38,19 @@ const labels: Record<string, string> = messages("labels");
 export const label = (v: string) => labels[v] ?? v;
 export const Badge = ({ v }: { v?: string | null }) => (v ? <Tag color={COLORS[v]}>{label(v)}</Tag> : null);
 
+// ---------- program icons ----------
+/** The program's own icon; its first letter while no machine has sent one. */
+export function AppName({ name, icon }: { name: string; icon?: string | null }) {
+  const [broken, setBroken] = useState(false);
+  const hue = [...name].reduce((h, c) => (h * 31 + c.codePointAt(0)!) % 360, 7);
+  return (
+    <span className="app-name">
+      {icon && !broken ? <img src={`/api/app-icons/${icon}`} width={28} height={28} alt="" loading="lazy" onError={() => setBroken(true)} /> : <i aria-hidden style={{ background: `hsl(${hue} 45% 42%)` }}>{([...name.replace(/[^\p{L}\p{N}]/gu, "")][0] ?? "?").toUpperCase()}</i>}
+      <span>{name}</span>
+    </span>
+  );
+}
+
 // ---------- table with search ----------
 export function Grid<T extends Row>({ search = true, extra, ...p }: TableProps<T> & { search?: boolean; extra?: ReactNode }) {
   const [q, setQ] = useState("");

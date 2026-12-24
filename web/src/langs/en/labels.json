@@ -59,5 +59,7 @@
   "custom": "On request",
   "license_overuse": "License",
   "license_expiry": "License",
-  "update_available": "Update"
+  "update_available": "Update",
+  "time_request": "Request for time",
+  "signin_unavailable": "Sign-in screen"
 }

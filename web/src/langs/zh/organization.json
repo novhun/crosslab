@@ -11,5 +11,6 @@
   "cannot_be_changed": "无法更改",
   "operators_control_machines": "操作员可控制机器 · 审计员可查看审计日志 · 人事/经理只能看报告和工作效率 · 查看者只能查看",
   "empty_keep_the_current_one": "留空 = 保持当前密码",
-  "active": "启用"
+  "active": "启用",
+  "computer_users": "电脑用户"
 }

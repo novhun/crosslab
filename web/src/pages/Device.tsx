@@ -4,8 +4,9 @@ import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { bytes, byteUnit, duration, useAct, useGet, when, type Row } from "../lib";
-import { Badge, FormModal, Grid, Head, Lines, useCan } from "../ui";
+import { AppName, Badge, FormModal, Grid, Head, Lines, useCan } from "../ui";
 import { Online } from "./Devices";
+import { RemoteButtons } from "./RemoteStart";
 import { page } from "../i18n";
 import { JobModal, Output } from "./Jobs";
 
@@ -52,6 +53,7 @@ export default function Device() {
         {operator && (d.isolated
           ? <Button type="primary" icon={<LinkOutlined />} onClick={() => act.mutate({ path: `/devices/${id}/release`, ok: t("reconnecting") })}>{t("reconnect")}</Button>
           : <Button danger icon={<DisconnectOutlined />} onClick={() => setReason("isolate")}>{t("cut_off_network")}</Button>)}
+        <RemoteButtons device={d} />
         {operator && <Button icon={<CameraOutlined />} onClick={() => setReason("screenshot")}>{t("screenshot")}</Button>}
         {operator && <Button icon={<ThunderboltOutlined />} onClick={() => setJob(true)}>{t("run")}</Button>}
         {admin && <Dropdown.Button icon={undefined} onClick={() => setEdit(true)} menu={{ items: [
@@ -90,7 +92,7 @@ export default function Device() {
             <h3>{t("changes")}</h3>
             <Grid search={false} dataSource={d.hardware_changes} columns={[{ title: t("when"), dataIndex: "at", render: when }, { title: t("part"), dataIndex: "component" }, { dataIndex: "change", render: (v) => <Badge v={v} /> }, { title: t("before"), dataIndex: "old" }, { title: t("after"), dataIndex: "new" }]} />
           </>) },
-        { key: "software", label: `${t("software")} (${d.software.length})`, children: <Grid dataSource={d.software} columns={[{ title: t("name"), dataIndex: "name", render: (v, r) => <Space>{v}{r.unauthorized && <Tag color="red">{t("unauthorized")}: {r.unauthorized}</Tag>}</Space> }, { title: t("version"), dataIndex: "version" }, { title: t("publisher"), dataIndex: "publisher" }, { title: t("first_seen"), dataIndex: "first_seen", render: when }]} /> },
+        { key: "software", label: `${t("software")} (${d.software.length})`, children: <Grid dataSource={d.software} columns={[{ title: t("name"), dataIndex: "name", render: (v, r) => <Space><AppName name={v} icon={r.icon} />{r.unauthorized && <Tag color="red">{t("unauthorized")}: {r.unauthorized}</Tag>}</Space> }, { title: t("version"), dataIndex: "version" }, { title: t("publisher"), dataIndex: "publisher" }, { title: t("first_seen"), dataIndex: "first_seen", render: when }]} /> },
         { key: "dlp", label: t("usb_files"), children: (
           <>
             <Grid search={false} dataSource={d.usb_events} columns={[{ title: t("when"), dataIndex: "at", render: when }, { title: "USB", dataIndex: "name" }, { title: "Serial", dataIndex: "serial" }, { dataIndex: "action", render: (v) => <Badge v={v} /> }]} />

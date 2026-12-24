@@ -59,5 +59,7 @@
   "custom": "ຕາມຄຳຂໍ",
   "license_overuse": "ໃບອະນຸຍາດ",
   "license_expiry": "ໃບອະນຸຍາດ",
-  "update_available": "ອັບເດດ"
+  "update_available": "ອັບເດດ",
+  "time_request": "ຂໍເວລາເພີ່ມ",
+  "signin_unavailable": "ໜ້າຈໍເຂົ້າໃຊ້"
 }

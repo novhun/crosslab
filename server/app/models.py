@@ -2,7 +2,7 @@ import time
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.orm import Mapped, mapped_column as col, relationship
 
@@ -179,6 +179,15 @@ class InstalledSoftware(Base):
     version: Mapped[str] = col(String(120), default="")
     publisher: Mapped[str] = col(String(255), default="")
     first_seen: Mapped[datetime] = col(DateTime, default=now)
+
+
+class AppIcon(Base):
+    """One per program name, sent by the first machine that has it."""
+    __tablename__ = "app_icons"
+    id: Mapped[int] = pk()
+    name: Mapped[str] = col(String(255), unique=True)  # lower case
+    digest: Mapped[str] = col(String(64), index=True)
+    png: Mapped[bytes] = col(LargeBinary)  # at most 40 KB; MySQL keeps up to 64 KB in this type
 
 
 class SoftwareLicense(Base):
@@ -392,6 +401,71 @@ class Screenshot(Base):
     requested_by: Mapped[str] = col(String(80), default="")
     reason: Mapped[str] = col(String(255), default="")
     filename: Mapped[str] = col(String(255))
+
+
+class ComputerUser(Base):
+    """Someone who uses the managed computers. Not a dashboard user: this account opens nothing here."""
+    __tablename__ = "computer_users"
+    id: Mapped[int] = pk()
+    username: Mapped[str] = col(String(80), unique=True)
+    full_name: Mapped[str] = col(String(120), default="")
+    password_hash: Mapped[str] = col(String(255))
+    must_change: Mapped[bool] = col(Boolean, default=True)
+    is_active: Mapped[bool] = col(Boolean, default=True)
+    department_id: Mapped[int | None] = dept_fk()
+    days: Mapped[str] = col(String(20), default="0,1,2,3,4,5,6")
+    start_time: Mapped[str | None] = col(String(5))
+    end_time: Mapped[str | None] = col(String(5))
+    minutes_per_day: Mapped[int] = col(Integer, default=0)
+    expires_on: Mapped[str | None] = col(String(10))
+    failed_logins: Mapped[int] = col(Integer, default=0)
+    locked_until: Mapped[datetime | None] = col(DateTime)
+    created_at: Mapped[datetime] = col(DateTime, default=now)
+
+
+def computer_user_fk():
+    return col(Integer, ForeignKey("computer_users.id", ondelete="CASCADE"), index=True)
+
+
+class SeatSession(Base):
+    __tablename__ = "seat_sessions"
+    id: Mapped[int] = pk()
+    user_id: Mapped[int] = computer_user_fk()
+    device_id: Mapped[str] = device_fk()
+    day: Mapped[str] = col(String(10), index=True)
+    started_at: Mapped[datetime] = col(DateTime, default=now)
+    last_seen: Mapped[datetime] = col(DateTime, default=now)
+    ended_at: Mapped[datetime | None] = col(DateTime)
+    seconds: Mapped[int] = col(Integer, default=0)
+    end_reason: Mapped[str] = col(String(20), default="")
+
+
+class TimeRequest(Base):
+    __tablename__ = "time_requests"
+    id: Mapped[int] = pk()
+    user_id: Mapped[int] = computer_user_fk()
+    device_id: Mapped[str | None] = device_fk(nullable=True)
+    day: Mapped[str] = col(String(10), index=True)
+    minutes: Mapped[int] = col(Integer)
+    reason: Mapped[str] = col(String(255), default="")
+    status: Mapped[str] = col(String(10), default="pending", index=True)
+    granted: Mapped[int] = col(Integer, default=0)
+    decided_by: Mapped[str] = col(String(120), default="")
+    decided_at: Mapped[datetime | None] = col(DateTime)
+    created_at: Mapped[datetime] = col(DateTime, default=now)
+
+
+class RemoteSession(Base):
+    __tablename__ = "remote_sessions"
+    id: Mapped[str] = col(String(32), primary_key=True, default=uid)
+    device_id: Mapped[str] = device_fk()
+    kind: Mapped[str] = col(String(10))
+    started_by: Mapped[str] = col(String(80))
+    reason: Mapped[str] = col(String(255), default="")
+    created_at: Mapped[datetime] = col(DateTime, default=now, index=True)
+    ended_at: Mapped[datetime | None] = col(DateTime)
+    end_reason: Mapped[str] = col(String(255), default="")
+    has_transcript: Mapped[bool] = col(Boolean, default=False)
 
 
 class Ticket(Base):

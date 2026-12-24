@@ -8,5 +8,6 @@
   "person": "人员",
   "action_e_g_device_isolate": "操作，例如 device.isolate",
   "who": "操作人",
-  "target": "对象"
+  "target": "对象",
+  "remote_sessions": "远程会话"
 }

@@ -59,5 +59,7 @@
   "custom": "Theo yêu cầu",
   "license_overuse": "Bản quyền",
   "license_expiry": "Bản quyền",
-  "update_available": "Cập nhật"
+  "update_available": "Cập nhật",
+  "time_request": "Xin thêm giờ",
+  "signin_unavailable": "Màn hình đăng nhập"
 }

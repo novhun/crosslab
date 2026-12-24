@@ -96,5 +96,11 @@
   "all_versions": "Mọi phiên bản",
   "move_to_another_engine": "Chuyển sang loại khác",
   "language_for_staff": "Ngôn ngữ cho nhân viên",
-  "language_for_staff_help": "Dùng cho tin nhắn trên máy tính, biểu mẫu hỗ trợ và trang điện thoại. Ngôn ngữ bảng điều khiển do mỗi người tự chọn ở góc trên bên phải."
+  "language_for_staff_help": "Dùng cho tin nhắn trên máy tính, biểu mẫu hỗ trợ và trang điện thoại. Ngôn ngữ bảng điều khiển do mỗi người tự chọn ở góc trên bên phải.",
+  "remote_access": "Truy cập từ xa",
+  "allow_remote_terminals": "Cho phép terminal từ xa (quản trị viên)",
+  "allow_remote_screens": "Cho phép màn hình từ xa (IT và quản trị viên)",
+  "ask_before_screen": "Hỏi người dùng trước khi hiện màn hình",
+  "ask_before_screen_help": "Tắt: họ chỉ được thông báo. Dùng cho máy phòng lab không có người dùng cố định, và hãy thông báo bằng văn bản.",
+  "require_2fa": "Bắt buộc đăng nhập hai bước khi truy cập từ xa"
 }

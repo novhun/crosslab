@@ -4,20 +4,22 @@ import binascii
 import hmac
 import logging
 from datetime import timedelta
+from typing import Literal
 
 from cryptography.exceptions import UnsupportedAlgorithm
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from ..config import config
 from ..db import SessionLocal, after_commit, get_db, now
-from ..models import Command, Device, EnrollmentToken, Package, Screenshot, Ticket, uid
+from ..models import Command, ComputerUser, Device, EnrollmentToken, InstalledSoftware, Package, RemoteSession, Screenshot, Ticket, uid
 from ..security import _fernet, client_ip, new_token, sha, write_private
-from ..services import audit, ingest, pki, policy, settings, updates
+from ..services import audit, icons, ingest, pki, policy, remote, seats, settings, updates
 from ..services.alerts import raise_alert
 from ..services.commands import queue
 from ..services.hub import hub
@@ -141,7 +143,29 @@ def inventory(body: InventoryIn, d: Device = Depends(device), db: Session = Depe
     ingest.hardware(db, d, body.hardware)
     ingest.software(db, d, body.software)
     db.commit()
-    return {"ok": True}
+    return {"ok": True, "icons": icons.missing(db, [str(s["name"]) for s in body.software if s.get("name")])}
+
+
+class IconIn(BaseModel):
+    name: str = Field(max_length=500)
+    png: str = Field(max_length=220_000)
+
+
+class IconsIn(BaseModel):
+    icons: list[IconIn] = Field(max_length=50)
+
+
+@router.post("/icons")
+def app_icons(body: IconsIn, d: Device = Depends(device), db: Session = Depends(get_db)):
+    mine = {n.lower() for n in db.scalars(select(InstalledSoftware.name).where(InstalledSoftware.device_id == d.id))}
+    n = sum(icons.store(db, i.name, i.png) for i in body.icons if i.name[:255].lower() in mine)
+    try:
+        after_commit(db, lambda: hub.publish("software"))
+        db.commit()
+    except IntegrityError:  # another machine sent the same one at this moment; what is missing is asked for again
+        db.rollback()
+        n = 0
+    return {"stored": n}
 
 
 @router.get("/policy")
@@ -239,6 +263,65 @@ def screenshot(body: ShotIn, d: Device = Depends(device), db: Session = Depends(
     return {"ok": True}
 
 
+# ---------- people signing in at the machine ----------
+class SeatIn(BaseModel):
+    username: str = Field("", max_length=80)
+    password: str = Field("", max_length=200)
+    new: str = Field("", max_length=200)
+    minutes: int = Field(0, ge=0, le=720)
+    reason: str = Field("", max_length=255)
+    seconds: float = Field(0, ge=0)
+
+
+def _seat_user(db: Session, d: Device, body: SeatIn):
+    """Whoever is signed in here, or the person who just typed a name and password."""
+    if body.username:
+        return seats.check_password(db, body.username, body.password)
+    s = seats.active(db, d)
+    return (db.get(ComputerUser, s.user_id), None) if s else (None, "wrong")
+
+
+@router.post("/seat/{action}")
+def seat(action: Literal["sync", "login", "logout", "password", "request"], body: SeatIn, d: Device = Depends(device), db: Session = Depends(get_db)):
+    if action == "sync":
+        out = seats.sync(db, d, body.seconds)
+    elif action == "logout":
+        s = seats.active(db, d)
+        if s:
+            seats.sync(db, d, body.seconds)
+            if not s.ended_at:
+                seats.end(db, s, "signed_out")
+        out = {"ok": True}
+    else:
+        if action == "password" and not body.username:
+            # Changing it always needs the old one, also for whoever finds the computer signed in.
+            s = seats.active(db, d)
+            body.username = db.get(ComputerUser, s.user_id).username if s else ""
+        u, why = _seat_user(db, d, body) if action != "password" or body.username else (None, "wrong")
+        if not u:
+            out = {"ok": False, "code": why}
+            if action == "login":
+                audit.log(db, f"computer:{body.username[:60]}", "seat.failed", d.name, {"why": why}, d.ip)
+        elif action == "password":
+            try:
+                if body.new == body.password:
+                    raise ValueError
+                u.password_hash, u.must_change = seats.hash_password(body.new), False
+                audit.log(db, f"computer:{u.username}", "seat.password", d.name, None, d.ip)
+                out = {"ok": True}
+            except ValueError:
+                out = {"ok": False, "code": "weak_password"}
+        elif action == "request":
+            out = seats.ask(db, d, u, max(5, body.minutes), body.reason) if u.is_active else {"ok": False, "code": "disabled"}
+        elif u.must_change and u.is_active:
+            out = {"ok": False, "code": "must_change"}
+        else:
+            out = seats.sign_in(db, d, u)
+            audit.log(db, f"computer:{u.username}", "seat.login" if out["ok"] else "seat.refused", d.name, None if out["ok"] else {"why": out["code"]}, d.ip)
+    db.commit()
+    return out
+
+
 class TicketIn(BaseModel):
     reporter: str = Field("", max_length=120)
     title: str = Field(min_length=3, max_length=255)
@@ -287,6 +370,25 @@ def _ws_auth(ws: WebSocket) -> str | None:
             return authenticate(db, ws).id
         except HTTPException:
             return None
+
+
+def _remote_auth(ws: WebSocket, id: str) -> bool:
+    with SessionLocal() as db:
+        try:
+            d, r = authenticate(db, ws), db.get(RemoteSession, id)
+        except HTTPException:
+            return False
+        return bool(r and r.device_id == d.id and not r.ended_at)
+
+
+@router.websocket("/remote/{id}")
+async def remote_ws(ws: WebSocket, id: str):
+    """The machine's end of a remote session. It can only join one that was started for it."""
+    if not await run_in_threadpool(_remote_auth, ws, id):
+        await ws.close(4401)
+        return
+    await ws.accept()
+    await remote.agent_side(ws, id)
 
 
 @router.websocket("/ws")

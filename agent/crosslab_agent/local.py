@@ -13,9 +13,9 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import texts
+from . import VERSION, texts
 from .rules import blocked_domains
-from .store import SESSION, write
+from .store import SESSION, SYSTEM, write
 
 log = logging.getLogger("agent.local")
 PORT = 47615
@@ -46,6 +46,7 @@ class LocalApi:
         self.window: dict | None = None        # what is in front now, for the detailed history
         self.outbox: list[dict] = []           # waiting for the tray app: messages, screenshots, lock
         self.drafts: dict[str, dict] = {}      # support forms that are open
+        self.screen = None                     # remote.Screen while someone watches
         self.last_sync = 0.0
         self.idle_seconds = 0.0
         self.idle_since: datetime | None = None
@@ -74,7 +75,9 @@ class LocalApi:
 
         class Server(ThreadingHTTPServer):
             daemon_threads = True
-            allow_reuse_address = False  # on Windows it would let another program share the port
+            # On Windows this would let another program share the port. Elsewhere it only means: do not wait a minute for
+            # old connections after a restart; two agents still cannot run at once.
+            allow_reuse_address = SYSTEM != "windows"
 
         server = Server(("127.0.0.1", PORT), Handler)
         write(SESSION, json.dumps({"port": PORT, "token": self.token}), 0o644)
@@ -127,8 +130,20 @@ class LocalApi:
             self.activity(str(d.get("app") or ""), float(d.get("idle") or 0), str(d.get("user") or "")[:120], str(d.get("title") or "")[:255])
             out, self.outbox = self.outbox, []
             p = self.agent.policy
-            return {"do": out, "tracking": p.get("tracking", False), "org": p.get("org_name", "CrossLab"), "titles": bool(p.get("tracking") and p.get("window_titles")), "clipboard": p.get("clipboard"), "texts": p.get("texts"),
+            return {"version": VERSION, "do": out, "tracking": p.get("tracking", False), "org": p.get("org_name", "CrossLab"), "titles": bool(p.get("tracking") and p.get("window_titles")), "clipboard": p.get("clipboard"), "texts": p.get("texts"), "seat": self.agent.seat.view(),
                     "sees": [k for k, on in (("history", p.get("history")), ("titles", p.get("window_titles")), ("urls", p.get("full_urls")), ("screenshots", p.get("screenshot")), ("clipboard", p.get("clipboard") is not None)) if on]}
+        if path == "/session/screen":
+            self.last_sync = max(self.last_sync, time.time() - 10)  # the tray app is alive, even if its other thread is busy
+            return self.screen.step(d) if self.screen else {"go": False, "input": [], "monitor": 0}
+        if path == "/session/seat/view":
+            p = self.agent.policy
+            return {**self.agent.seat.view(), "org": p.get("org_name", "CrossLab"), "texts": p.get("texts"), "language": p.get("language", "en")}
+        if path == "/session/seat/unavailable":
+            if self.agent.seat.required:
+                self.agent.emit({"kind": "signin_unavailable", "detail": str(d.get("detail") or "")[:300]})
+            return {}
+        if path.startswith("/session/seat/") and path.rsplit("/", 1)[1] in ("login", "logout", "password", "request"):
+            return self.agent.seat.do(path.rsplit("/", 1)[1], d)
         if path == "/session/clipboard":
             if self.agent.policy.get("clipboard") is not None:
                 self.agent.emit({"kind": "clipboard", "what": str(d["what"])[:100], "app": str(d.get("app") or "")[:120], "size": int(d.get("size") or 0)})

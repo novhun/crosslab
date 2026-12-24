@@ -11,5 +11,6 @@
   "cannot_be_changed": "Không thể thay đổi",
   "operators_control_machines": "Nhân viên IT điều khiển máy · kiểm toán viên đọc nhật ký kiểm tra · nhân sự / quản lý chỉ xem báo cáo và năng suất · người xem chỉ được xem",
   "empty_keep_the_current_one": "Để trống = giữ mật khẩu hiện tại",
-  "active": "Đang hoạt động"
+  "active": "Đang hoạt động",
+  "computer_users": "Người dùng máy tính"
 }
