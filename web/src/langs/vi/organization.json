@@ -1,0 +1,15 @@
+{
+  "departments": "Phòng ban",
+  "download_limit": "Giới hạn tải xuống",
+  "upload_limit": "Giới hạn tải lên",
+  "download_limit_per_machine_kbps": "Giới hạn tải xuống mỗi máy (kbps)",
+  "5000_5_mbps_0_no_limit_needs_the": "5000 = 5 Mbps · 0 = không giới hạn · cần kết nối router",
+  "upload_limit_per_machine_kbps": "Giới hạn tải lên mỗi máy (kbps)",
+  "dashboard_users": "Người dùng bảng điều khiển",
+  "role": "Vai trò",
+  "last_sign_in": "Đăng nhập lần cuối",
+  "cannot_be_changed": "Không thể thay đổi",
+  "operators_control_machines": "Nhân viên IT điều khiển máy · kiểm toán viên đọc nhật ký kiểm tra · nhân sự / quản lý chỉ xem báo cáo và năng suất · người xem chỉ được xem",
+  "empty_keep_the_current_one": "Để trống = giữ mật khẩu hiện tại",
+  "active": "Đang hoạt động"
+}

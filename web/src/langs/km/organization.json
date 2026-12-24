@@ -1,0 +1,15 @@
+{
+  "departments": "ផ្នែក",
+  "download_limit": "ល្បឿន Download",
+  "upload_limit": "ល្បឿន Upload",
+  "download_limit_per_machine_kbps": "ល្បឿន Download អតិបរមា ក្នុងមួយម៉ាស៊ីន (kbps)",
+  "5000_5_mbps_0_no_limit_needs_the": "5000 = 5 Mbps · 0 = គ្មានកម្រិត · ត្រូវភ្ជាប់ Router ជាមុន",
+  "upload_limit_per_machine_kbps": "ល្បឿន Upload អតិបរមា ក្នុងមួយម៉ាស៊ីន (kbps)",
+  "dashboard_users": "អ្នកប្រើ Dashboard",
+  "role": "តួនាទី",
+  "last_sign_in": "ចូលចុងក្រោយ",
+  "cannot_be_changed": "ប្តូរមិនបាន",
+  "operators_control_machines": "បុគ្គលិក IT បញ្ជាម៉ាស៊ីនបាន · សវនករមើលកំណត់ត្រាបាន · HR មើលបានតែរបាយការណ៍ និងផលិតភាព · អ្នកមើលមើលបានតែប៉ុណ្ណោះ",
+  "empty_keep_the_current_one": "ទុកទទេ = មិនប្តូរ",
+  "active": "ដំណើរការ"
+}

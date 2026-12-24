@@ -1,0 +1,14 @@
+{
+  "change_password": "Đổi mật khẩu",
+  "current_password": "Mật khẩu hiện tại",
+  "new_password_10_characters": "Mật khẩu mới (từ 10 ký tự)",
+  "change": "Đổi",
+  "two_step_sign_in_2fa": "Đăng nhập hai bước (2FA)",
+  "it_is_on_enter_your_password_to": "Đang bật. Nhập mật khẩu để tắt.",
+  "turn_off": "Tắt",
+  "scan_this_with_google": "Quét mã này bằng Google Authenticator hoặc ứng dụng tương tự",
+  "6_digit_code": "Mã 6 chữ số",
+  "confirm": "Xác nhận",
+  "this_account_can_control_every": "Tài khoản này có thể điều khiển mọi máy tính, vì vậy hãy bật tính năng này.",
+  "turn_on": "Bật"
+}

@@ -1,6 +1,8 @@
 """Daily, weekly and monthly reports as PDF and Excel, made on schedule or on request."""
 import io
+import json
 import logging
+import re
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -13,23 +15,12 @@ from ..config import config
 from ..db import now
 from ..models import Alert, Device, FileTransfer, HardwareChange, NetworkHost, Report, Ticket, UsbEvent, uid
 from ..security import _fernet, write_private
-from . import notify, productivity, settings
+from . import notify, productivity, settings, texts
 from .commands import is_online
 
 log = logging.getLogger("crosslab.reports")
 FONTS = Path(__file__).resolve().parent.parent / "fonts"
 MIME = {"pdf": "application/pdf", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
-KM = {
-    "Daily report": "របាយការណ៍ប្រចាំថ្ងៃ", "Weekly report": "របាយការណ៍ប្រចាំសប្ដាហ៍", "Monthly report": "របាយការណ៍ប្រចាំខែ", "Report": "របាយការណ៍",
-    "Summary": "សង្ខេប", "Machines": "ម៉ាស៊ីន", "Machines online now": "ម៉ាស៊ីន Online ឥឡូវនេះ", "Cut off the network": "ផ្តាច់ពីបណ្តាញ", "Unknown devices on the network": "ឧបករណ៍មិនស្គាល់ក្នុងបណ្តាញ",
-    "Alerts": "ការជូនដំណឹង", "Critical alerts": "ការជូនដំណឹងធ្ងន់ធ្ងរ", "USB drives blocked": "USB ត្រូវបានបិទ", "Files copied out": "ឯកសារចម្លងចេញ", "Hardware changes": "ការដោះដូរគ្រឿងបន្លាស់",
-    "New tickets": "សំណើជំនួយថ្មី", "Open tickets": "សំណើមិនទាន់ដោះស្រាយ", "Productivity score": "ពិន្ទុផលិតភាព",
-    "Productivity by machine": "ផលិតភាពតាមម៉ាស៊ីន", "Machine": "ម៉ាស៊ីន", "User": "អ្នកប្រើ", "Department": "ផ្នែក", "Productive": "មានផលិតភាព", "Unproductive": "គ្មានផលិតភាព", "Neutral": "អព្យាក្រឹត", "Idle": "ទំនេរ", "Score": "ពិន្ទុ",
-    "Most used apps and websites": "កម្មវិធី និងវេបសាយប្រើច្រើន", "Name": "ឈ្មោះ", "Category": "ក្រុម", "Time": "រយៈពេល", "When": "ពេលវេលា", "Severity": "កម្រិត", "Status": "ស្ថានភាព",
-    "What": "អ្វី", "File": "ឯកសារ", "To": "ទៅកាន់", "Size (MB)": "ទំហំ (MB)", "Number": "ចំនួន", "Type": "ប្រភេទ", "Problem": "បញ្ហា", "Reporter": "អ្នករាយការណ៍", "Tickets": "សំណើជំនួយ",
-    "critical": "ធ្ងន់ធ្ងរ", "warning": "ប្រុងប្រយ័ត្ន", "info": "ព័ត៌មាន", "open": "បើក", "ack": "បានទទួលដឹង", "resolved": "ដោះស្រាយរួច", "closed": "បិទ", "in_progress": "កំពុងដោះស្រាយ",
-    "productive": "មានផលិតភាព", "unproductive": "គ្មានផលិតភាព", "neutral": "អព្យាក្រឹត", "Nothing in this period": "គ្មានទិន្នន័យក្នុងចន្លោះនេះ", "Made on": "បង្កើតនៅ", "more rows in the Excel file": "ជួរទៀតក្នុងឯកសារ Excel",
-}
 
 
 def _hours(seconds: int) -> str:
@@ -38,7 +29,7 @@ def _hours(seconds: int) -> str:
 
 def collect(db: Session, kind: str, start: date, end: date, lang: str) -> dict:
     """{"title", "period", "org", "made", "facts": [(label, value)], "tables": [{"title", "head", "rows", "widths"}]}"""
-    T = (lambda s: KM.get(s, s)) if lang == "km" else (lambda s: s)
+    T = texts.page(lang, "report")
     g = settings.get(db, "general")
     tz = ZoneInfo(g.timezone)
     # Events are stored in UTC, the report is about local days.
@@ -55,23 +46,23 @@ def collect(db: Session, kind: str, start: date, end: date, lang: str) -> dict:
     work = productivity.summary(db, start, end)
     score = lambda v: "–" if v is None else f"{v}%"
     tables = [
-        {"title": T("Productivity by machine"), "head": [T(x) for x in ("Machine", "User", "Department", "Productive", "Unproductive", "Neutral", "Idle", "Score")], "widths": [34, 28, 28, 22, 24, 20, 16, 14],
+        {"title": T("productivity_by_machine"), "head": [T(x) for x in ("machine", "user", "department", "productive", "unproductive", "neutral", "idle", "score")], "widths": [34, 28, 28, 22, 24, 20, 16, 14],
          "rows": [[r["name"], r["user"], r["department"] or "–", *(_hours(r[k]) for k in ("productive", "unproductive", "neutral", "idle")), score(r["score"])] for r in work["devices"]]},
-        {"title": T("Most used apps and websites"), "head": [T(x) for x in ("Name", "Category", "Time")], "widths": [90, 50, 30], "rows": [[r["name"], T(r["category"]), _hours(r["seconds"])] for r in work["top"]]},
-        {"title": T("Alerts"), "head": [T(x) for x in ("When", "Severity", "What", "Status")], "widths": [26, 26, 104, 30], "rows": [[local(x.at), T(x.severity), x.title, T(x.status)] for x in alerts]},
-        {"title": T("Files copied out"), "head": [T(x) for x in ("When", "Machine", "File", "To", "Size (MB)")], "widths": [26, 34, 62, 42, 22],
+        {"title": T("most_used_apps_and_websites"), "head": [T(x) for x in ("name", "category", "time")], "widths": [90, 50, 30], "rows": [[r["name"], T("v_" + r["category"]), _hours(r["seconds"])] for r in work["top"]]},
+        {"title": T("alerts"), "head": [T(x) for x in ("when", "severity", "what", "status")], "widths": [26, 26, 104, 30], "rows": [[local(x.at), T("v_" + x.severity), x.title, T("v_" + x.status)] for x in alerts]},
+        {"title": T("files_copied_out"), "head": [T(x) for x in ("when", "machine", "file", "to", "size_mb")], "widths": [26, 34, 62, 42, 22],
          "rows": [[local(x.at), who(x.device_id), x.filename, x.target, round(x.size / 1024 ** 2, 1)] for x in files]},
-        {"title": T("Tickets"), "head": [T(x) for x in ("When", "Machine", "Reporter", "Problem", "Status")], "widths": [26, 34, 32, 64, 30], "rows": [[local(x.created_at), who(x.device_id), x.reporter, x.title, T(x.status)] for x in tickets]},
+        {"title": T("tickets"), "head": [T(x) for x in ("when", "machine", "reporter", "problem", "status")], "widths": [26, 34, 32, 64, 30], "rows": [[local(x.created_at), who(x.device_id), x.reporter, x.title, T("v_" + x.status)] for x in tickets]},
     ]
     severity = Counter(x.severity for x in alerts)
-    facts = [(T("Machines"), len(ds)), (T("Machines online now"), sum(map(is_online, ds.values()))), (T("Cut off the network"), sum(d.isolated for d in ds.values())),
-             (T("Unknown devices on the network"), count(NetworkHost, NetworkHost.trusted.is_(False), NetworkHost.online.is_(True))),
-             (T("Alerts"), len(alerts)), (T("Critical alerts"), severity["critical"]), (T("USB drives blocked"), count(UsbEvent, UsbEvent.action == "blocked", *within(UsbEvent))),
-             (T("Files copied out"), count(FileTransfer, *within(FileTransfer))), (T("Hardware changes"), count(HardwareChange, *within(HardwareChange))),
-             (T("New tickets"), len(tickets)), (T("Open tickets"), count(Ticket, Ticket.status != "closed")), (T("Productivity score"), score(work["total"]["score"]))]
+    facts = [(T("machines"), len(ds)), (T("machines_online_now"), sum(map(is_online, ds.values()))), (T("cut_off_the_network"), sum(d.isolated for d in ds.values())),
+             (T("unknown_devices_on_the_network"), count(NetworkHost, NetworkHost.trusted.is_(False), NetworkHost.online.is_(True))),
+             (T("alerts"), len(alerts)), (T("critical_alerts"), severity["critical"]), (T("usb_drives_blocked"), count(UsbEvent, UsbEvent.action == "blocked", *within(UsbEvent))),
+             (T("files_copied_out"), count(FileTransfer, *within(FileTransfer))), (T("hardware_changes"), count(HardwareChange, *within(HardwareChange))),
+             (T("new_tickets"), len(tickets)), (T("open_tickets"), count(Ticket, Ticket.status != "closed")), (T("productivity_score"), score(work["total"]["score"]))]
     f = lambda d: d.strftime("%d/%m/%Y")
-    return {"title": T({"daily": "Daily report", "weekly": "Weekly report", "monthly": "Monthly report"}.get(kind, "Report")), "period": f(start) if start == end else f"{f(start)} – {f(end)}",
-            "org": g.org_name, "made": f"{T('Made on')} {datetime.now(tz):%d/%m/%Y %H:%M}", "summary": T("Summary"), "empty": T("Nothing in this period"), "more": T("more rows in the Excel file"), "facts": facts, "tables": tables}
+    return {"title": T({"daily": "daily_report", "weekly": "weekly_report", "monthly": "monthly_report"}.get(kind, "report")), "period": f(start) if start == end else f"{f(start)} – {f(end)}",
+            "org": g.org_name, "made": f"{T('made_on')} {datetime.now(tz):%d/%m/%Y %H:%M}", "summary": T("summary"), "empty": T("nothing_in_this_period"), "more": T("more_rows"), "facts": facts, "tables": tables}
 
 
 PDF_ROWS = 200
@@ -89,10 +80,18 @@ def pdf(d: dict) -> bytes:
             self.cell(0, 6, f"{d['org']} · {d['made']} · {self.page_no()}/{{nb}}", align="C")
 
     p = Doc(format="A4")
-    for name in ("khmer", "latin"):
+    # Every script a name or title may contain, whatever the report's language. The Chinese font is large, so it is
+    # only loaded when there is something to draw with it, and it has one weight.
+    files = {"latin": "NotoSans", "khmer": "NotoSansKhmer-khmer", "lao": "NotoSansLao"}
+    for name, file in files.items():
         for style, weight in (("", "Regular"), ("B", "Bold")):
-            p.add_font(name, style, FONTS / f"NotoSansKhmer-{name}-{weight}.ttf")
-    p.set_fallback_fonts(["khmer"], exact_match=False)
+            p.add_font(name, style, FONTS / f"{file}-{weight}.ttf")
+    fallback = ["khmer", "lao"]
+    if re.search("[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]", json.dumps(d, ensure_ascii=False, default=str)):
+        for style in ("", "B"):
+            p.add_font("chinese", style, FONTS / "NotoSansSC-Regular.ttf")
+        fallback.append("chinese")
+    p.set_fallback_fonts(fallback, exact_match=False)
     p.set_text_shaping(True)  # Khmer vowels and subscripts are unreadable without it
     p.set_margins(12, 14, 12)
     p.set_auto_page_break(True, 16)

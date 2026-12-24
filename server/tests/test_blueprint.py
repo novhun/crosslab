@@ -473,3 +473,39 @@ def test_phone_cannot_be_an_agent_or_be_controlled(admin, enroll, join, db):
     assert TestClient(mobile_app, base_url="https://phone.test", cookies=pc_key, headers={"X-CrossLab": "1"}).post("/m/sync", json={}).status_code == 401
     admin.post(f"/api/devices/{d.id}/revoke")
     assert p.post("/m/sync", json={}).status_code == 401
+
+
+# ---------- languages ----------
+def test_every_language_is_complete():
+    from app.services import texts
+    values = lambda s: sorted(__import__("re").findall(r"\{\w+\}", s))
+    for page in ("agent", "mobile", "report"):
+        en = json.loads((texts.FOLDER / "en" / f"{page}.json").read_text(encoding="utf-8"))
+        for lang in texts.LANGUAGES:
+            own = json.loads((texts.FOLDER / lang / f"{page}.json").read_text(encoding="utf-8"))
+            assert own.keys() == en.keys() and all(values(own[k]) == values(en[k]) for k in en), (lang, page)
+    assert texts.page("en", "agent")("app_blocked", app="{n}") == "{n}: this app is not allowed at this time."
+
+
+@pytest.mark.parametrize("lang", ["en", "km", "zh", "vi", "lo"])
+def test_reports_in_every_language(admin, enroll, lang):
+    today = fill(admin, enroll("PC-财务 ບັນຊີ"))
+    assert admin.put("/api/settings/reports", json={"language": lang}).status_code == 200
+    id = admin.post("/api/reports", json={"start": today, "end": today}).json()["id"]
+    assert admin.get(f"/api/reports/{id}/pdf").content.startswith(b"%PDF")
+    from app.services import texts
+    wb = load_workbook(io.BytesIO(admin.get(f"/api/reports/{id}/xlsx").content))
+    assert wb.sheetnames[0] == texts.load(lang, "report")["summary"][:31]
+
+
+def test_staff_language(admin, enroll, join):
+    pc, p = enroll("PC-1"), join()
+    assert admin.put("/api/settings/general", json={"language": "xx"}).status_code == 422
+    admin.put("/api/settings/general", json={"language": "lo"})
+    assert "ເຄືອຂ່າຍ" in pc.get("/agent/v1/policy").json()["texts"]["isolated"]
+    assert p.get("/langs/default.json").json()["lang"] == "lo" and p.get("/langs/vi.json").json()["send"] == "Gửi"
+    assert p.get("/langs/xx.json").status_code == 404
+    pc.post("/agent/v1/tickets", json={"reporter": "a", "title": "Printer"})
+    t = admin.get("/api/tickets").json()[0]
+    admin.put(f"/api/tickets/{t['id']}", json={"title": t["title"], "status": "closed"})
+    assert pc.get("/agent/v1/commands").json()[0]["payload"]["text"] == f"ຄຳຮ້ອງ #{t['id']} ປິດແລ້ວ: Printer"

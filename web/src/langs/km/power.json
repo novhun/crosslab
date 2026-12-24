@@ -1,0 +1,12 @@
+{
+  "power_schedule": "កាលវិភាគបិទបើកម៉ាស៊ីន",
+  "shut_down_at_night_to_save_power": "បិទពេលយប់ដើម្បីសន្សំភ្លើង ហើយបើកវិញដោយ Wake-on-LAN មុនម៉ោងធ្វើការ",
+  "shut_down": "បិទ",
+  "wake": "បើក",
+  "idle_min": "ទំនេរ (នាទី)",
+  "shut_down_at": "ម៉ោងបិទ",
+  "only_when_unused_for_minutes": "បិទតែពេលគ្មានអ្នកប្រើ (នាទី)",
+  "while_someone_is_working_the_agent": "បើមានអ្នកកំពុងប្រើ Agent រង់ចាំរហូតដល់ ៤ ម៉ោង។ 0 = បិទភ្លាម។ អ្នកប្រើត្រូវបានព្រមាន ៥ នាទីមុន។",
+  "wake_at": "ម៉ោងបើក",
+  "needs_wake_on_lan_switched_on_in": "ត្រូវបើក Wake-on-LAN ក្នុង BIOS ហើយប្រើខ្សែ LAN"
+}

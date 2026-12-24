@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..db import after_commit, get_db, now
 from ..models import Command, Device, Ticket, uid
 from ..security import client_ip, new_token, sha
-from ..services import audit, settings
+from ..services import audit, settings, texts
 from ..services.hub import hub
 from .agent import TicketIn, add_ticket, use_token
 
@@ -43,6 +43,16 @@ def phone(request: Request, db: Session = Depends(get_db)) -> Device:
 @router.get("/")
 def page():
     return FileResponse(PAGE / "index.html")
+
+
+@router.get("/langs/{lang}.json")
+def language(lang: str, db: Session = Depends(get_db)):
+    """"default" is the language set for the company."""
+    if lang == "default":
+        lang = settings.get(db, "general").language
+    if lang not in texts.LANGUAGES:
+        raise HTTPException(404, "Not found")
+    return {**texts.load(lang, "mobile"), "lang": lang}
 
 
 @router.get("/{name}")

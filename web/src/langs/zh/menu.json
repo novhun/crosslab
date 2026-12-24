@@ -1,0 +1,15 @@
+{
+  "this_page_stopped_working": "此页面出现故障",
+  "reload": "重新加载",
+  "the_server_cannot_be_reached": "无法连接服务器",
+  "try_again": "重试",
+  "3d_command_center": "3D 指挥中心",
+  "machines_network": "机器与网络",
+  "control": "控制",
+  "power_schedule": "开关机计划",
+  "access_rules": "访问规则",
+  "people_support": "人员与支持",
+  "tickets": "工单",
+  "switch_theme": "切换主题",
+  "sign_out": "退出登录"
+}

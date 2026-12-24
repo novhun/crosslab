@@ -1,0 +1,12 @@
+{
+  "the_log_is_intact": "Nhật ký còn nguyên vẹn",
+  "entries_checked_none_edited_or": "Đã kiểm tra {n} mục, không có mục nào bị sửa hoặc xóa.",
+  "the_log_was_changed": "Nhật ký đã bị thay đổi",
+  "starting_at_entry": "Bắt đầu từ mục {n}",
+  "who_did_what_to_which_machine_and": "Ai đã làm gì, với máy nào, vào lúc nào",
+  "check_integrity": "Kiểm tra tính toàn vẹn",
+  "person": "Người",
+  "action_e_g_device_isolate": "Hành động, ví dụ device.isolate",
+  "who": "Ai",
+  "target": "Đối tượng"
+}

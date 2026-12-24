@@ -1,0 +1,12 @@
+{
+  "power_schedule": "Power schedule",
+  "shut_down_at_night_to_save_power": "Shut down at night to save power, wake up with Wake-on-LAN before work",
+  "shut_down": "Shut down",
+  "wake": "Wake",
+  "idle_min": "Idle (min)",
+  "shut_down_at": "Shut down at",
+  "only_when_unused_for_minutes": "Only when unused for (minutes)",
+  "while_someone_is_working_the_agent": "While someone is working the agent waits, for up to 4 hours. 0 = always. People get a 5 minute warning.",
+  "wake_at": "Wake at",
+  "needs_wake_on_lan_switched_on_in": "Needs Wake-on-LAN switched on in the BIOS and a network cable"
+}

@@ -1,0 +1,15 @@
+{
+  "departments": "Departments",
+  "download_limit": "Download limit",
+  "upload_limit": "Upload limit",
+  "download_limit_per_machine_kbps": "Download limit per machine (kbps)",
+  "5000_5_mbps_0_no_limit_needs_the": "5000 = 5 Mbps · 0 = no limit · needs the router to be connected",
+  "upload_limit_per_machine_kbps": "Upload limit per machine (kbps)",
+  "dashboard_users": "Dashboard users",
+  "role": "Role",
+  "last_sign_in": "Last sign-in",
+  "cannot_be_changed": "Cannot be changed",
+  "operators_control_machines": "Operators control machines · auditors read the audit log · HR / managers see only reports and productivity · viewers only look",
+  "empty_keep_the_current_one": "Empty = keep the current one",
+  "active": "Active"
+}

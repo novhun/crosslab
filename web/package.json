@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build"
+    "build": "node check-langs.mjs && tsc --noEmit && vite build"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",

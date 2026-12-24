@@ -18,7 +18,7 @@ from ..db import after_commit, as_dict, engine, get_db, now
 from ..models import (Alert, AuditLog, Command, Device, FileTransfer, IdlePeriod, InstalledSoftware, Job, MetricSample, NetworkHost,
                       Package, Script, SoftwareLicense, Ticket, UsbDevice, UsbEvent, User)
 from ..security import admin, client_ip, need_audit, operator, report_viewer, viewer
-from ..services import anomaly, audit, bot, ingest, notify, policy, productivity as work, router as mikrotik, settings, updates
+from ..services import anomaly, audit, bot, ingest, notify, policy, productivity as work, router as mikrotik, settings, texts, updates
 from ..services.commands import is_online, queue, wake_device
 from ..services.hub import hub
 from ..services.migrate import status as db_status
@@ -349,8 +349,8 @@ def edit_ticket(id: int, body: TicketIn, request: Request, user: User = Depends(
     t.updated_at = now()
     if "status" in diff and t.device_id:
         d = db.get(Device, t.device_id)
-        word = {"open": "reopened", "in_progress": "being worked on", "closed": "closed"}[t.status]
-        queue(db, d, "message", {"text": f"Support request #{t.id} is {word}: {t.title}"[:500]}, user.username)
+        say = texts.page(settings.get(db, "general").language, "agent")
+        queue(db, d, "message", {"text": say(f"ticket_{t.status}", id=t.id, title=t.title)[:500]}, user.username)
     audit.log(db, user.username, "ticket.update", f"#{t.id}", diff, client_ip(request))
     after_commit(db, lambda: hub.publish("tickets"))
     db.commit()

@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 import psutil
 
-from . import VERSION, commands, inventory, network, rules, watchdog
+from . import VERSION, commands, inventory, network, rules, texts, watchdog
 from .client import Client
 from .local import LocalApi
 from .store import ALIVE, DATA, HOME, POLICY, TAMPER, Queue, is_admin, read_json, write
@@ -59,8 +59,8 @@ class Agent:
     def usb_serial(self, mount: str) -> str:
         return next((f"{d['name']} ({d['serial']})" for d in self.usb.present.values() if mount in d["mounts"]), "")
 
-    def tell_user(self, text: str) -> None:
-        self.local.outbox.append({"type": "message", "text": text})
+    def tell_user(self, key: str, **values) -> None:
+        self.local.outbox.append({"type": "message", "text": texts.both(self.policy.get("texts"), key, **values)})
 
     def count_activity(self, day: str, app: str, domain: str, seconds: float) -> None:
         with self.activity_lock:
@@ -188,10 +188,10 @@ class Agent:
             # The address is looked up before the cut: afterwards there is no DNS.
             self.server_ip = network.resolve(self.client.endpoint[0])
             network.isolate(self.server_ip, self.client.endpoint[1])
-            self.tell_user("ម៉ាស៊ីននេះត្រូវបានផ្តាច់ចេញពីបណ្តាញ។ សូមទាក់ទងផ្នែក IT។\nThis computer was cut off the network. Please contact IT.")
+            self.tell_user("isolated")
         elif have and not want:
             network.release()
-            self.tell_user("បណ្តាញត្រូវបានភ្ជាប់ឡើងវិញ។\nThe network is connected again.")
+            self.tell_user("released")
 
     def _apps(self) -> None:
         app_rules = [r for r in self.policy.get("rules", []) if r["kind"] == "app"]
@@ -212,7 +212,7 @@ class Agent:
             if time.time() - self.closed_at.get(name, 0) > 300:
                 self.closed_at[name] = time.time()
                 self.emit({"kind": "app_blocked", "app": name})
-                self.tell_user(f"{name}: កម្មវិធីនេះមិនអនុញ្ញាតទេ។\nThis app is not allowed at this time.")
+                self.tell_user("app_blocked", app=name)
 
     def _power_when_idle(self) -> None:
         w = self.waiting_power
@@ -222,7 +222,7 @@ class Agent:
             self.waiting_power = None
         elif not self.local.has_session or self.local.idle_seconds >= w["idle_minutes"] * 60:
             self.waiting_power = None
-            self.tell_user(f"ម៉ាស៊ីននឹងបិទក្នុង {w['delay'] // 60} នាទី។ សូមរក្សាទុកការងាររបស់អ្នក។\nThis computer shuts down in {w['delay'] // 60} minutes. Please save your work.")
+            self.tell_user("shutdown_minutes", n=w["delay"] // 60)
             commands.power("shutdown", w["delay"])
 
     def _periodic_screenshot(self) -> None:
@@ -259,7 +259,7 @@ class Agent:
                 self.waiting_power = {**p, "until": time.time() + 4 * 3600}
                 result = (0, f"Shuts down once nobody has used it for {p['idle_minutes']} minutes")
             elif kind in ("shutdown", "restart"):
-                self.tell_user(f"ម៉ាស៊ីននឹងបិទ ឬចាប់ផ្តើមឡើងវិញឆាប់ៗ។ សូមរក្សាទុកការងាររបស់អ្នក។\nThis computer will {kind} in {p['delay']} seconds. Please save your work.")
+                self.tell_user(f"{kind}_seconds", n=p["delay"])
                 result = commands.power(kind, p["delay"])
             elif kind == "package":
                 result = commands.package(p, self.client)

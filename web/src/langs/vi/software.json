@@ -1,0 +1,18 @@
+{
+  "software_machines": "Máy",
+  "versions": "Phiên bản",
+  "all_software": "Tất cả phần mềm",
+  "software_on": "Có trên",
+  "matches": "Khớp với",
+  "used_seats": "Đã dùng / số bản quyền",
+  "over": "vượt",
+  "vendor": "Nhà cung cấp",
+  "text_to_find_in_the_software_name": "Chữ cần tìm trong tên phần mềm",
+  "seats": "Số bản quyền",
+  "expiry_date": "Ngày hết hạn",
+  "blocked_allowed_list": "Danh sách chặn & cho phép",
+  "software_rule": "Quy tắc phần mềm",
+  "label": "Nhãn",
+  "software_name": "Tên phần mềm",
+  "part_of_the_name_is_enough_for": "Chỉ cần một phần của tên, ví dụ Steam"
+}

@@ -1,0 +1,14 @@
+{
+  "change_password": "修改密码",
+  "current_password": "当前密码",
+  "new_password_10_characters": "新密码（至少 10 个字符）",
+  "change": "修改",
+  "two_step_sign_in_2fa": "两步登录 (2FA)",
+  "it_is_on_enter_your_password_to": "已开启。输入密码即可关闭。",
+  "turn_off": "关闭",
+  "scan_this_with_google": "使用 Google Authenticator 或类似应用扫描",
+  "6_digit_code": "6 位验证码",
+  "confirm": "确认",
+  "this_account_can_control_every": "此账户可以控制所有电脑，请务必开启。",
+  "turn_on": "开启"
+}

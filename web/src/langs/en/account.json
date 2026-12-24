@@ -1,0 +1,14 @@
+{
+  "change_password": "Change password",
+  "current_password": "Current password",
+  "new_password_10_characters": "New password (10+ characters)",
+  "change": "Change",
+  "two_step_sign_in_2fa": "Two-step sign-in (2FA)",
+  "it_is_on_enter_your_password_to": "It is on. Enter your password to turn it off.",
+  "turn_off": "Turn off",
+  "scan_this_with_google": "Scan this with Google Authenticator or a similar app",
+  "6_digit_code": "6-digit code",
+  "confirm": "Confirm",
+  "this_account_can_control_every": "This account can control every computer, so turn this on.",
+  "turn_on": "Turn on"
+}

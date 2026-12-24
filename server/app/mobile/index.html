@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="km">
+<html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,32 +16,32 @@
     <p id="error" role="alert" hidden></p>
 
     <form id="join" hidden>
-      <h1>ភ្ជាប់ឧបករណ៍នេះ <small>Connect this device</small></h1>
-      <label>ឈ្មោះអ្នក <small>Your name</small><input name="user" required minlength="2" maxlength="120" autocomplete="name"></label>
-      <label>ឈ្មោះឧបករណ៍ <small>Device name</small><input name="name" required minlength="2" maxlength="120"></label>
-      <label id="code">លេខកូដពី IT <small>Code from IT</small><input name="token" required maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <button>ភ្ជាប់ <small>Connect</small></button>
+      <h1><span data-t="connect_title"></span></h1>
+      <label><span data-t="your_name"></span><input name="user" required minlength="2" maxlength="120" autocomplete="name"></label>
+      <label><span data-t="device_name"></span><input name="name" required minlength="2" maxlength="120"></label>
+      <label id="code"><span data-t="code"></span><input name="token" required maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <button><span data-t="connect"></span></button>
     </form>
 
     <div id="home" hidden>
       <section id="messages" aria-live="polite"></section>
       <form id="ticket">
-        <h1>ស្នើសុំជំនួយ IT <small>Ask IT for help</small></h1>
-        <label>បញ្ហា <small>Problem</small><input name="title" required minlength="3" maxlength="200"></label>
-        <label>ពិពណ៌នា <small>Details</small><textarea name="description" rows="3" maxlength="5000"></textarea></label>
-        <label>កម្រិតបន្ទាន់ <small>Priority</small><select name="priority"><option value="normal">ធម្មតា / Normal</option><option value="high">បន្ទាន់ / Urgent</option><option value="low">មិនប្រញាប់ / Low</option></select></label>
-        <label>រូបថត (មិនចាំបាច់) <small>Photo (optional)</small><input name="photo" type="file" accept="image/*"></label>
-        <button>ផ្ញើ <small>Send</small></button>
+        <h1><span data-t="ask_title"></span></h1>
+        <label><span data-t="problem"></span><input name="title" required minlength="3" maxlength="200"></label>
+        <label><span data-t="details"></span><textarea name="description" rows="3" maxlength="5000"></textarea></label>
+        <label><span data-t="priority"></span><select name="priority"><option value="normal" data-t="normal"></option><option value="high" data-t="high"></option><option value="low" data-t="low"></option></select></label>
+        <label><span data-t="photo"></span><input name="photo" type="file" accept="image/*"></label>
+        <button><span data-t="send"></span></button>
       </form>
-      <section><h2>សំណើរបស់ខ្ញុំ <small>My requests</small></h2><ul id="tickets"></ul></section>
+      <section><h2><span data-t="my_requests"></span></h2><ul id="tickets"></ul></section>
     </div>
 
     <details>
-      <summary>IT អាចឃើញអ្វីខ្លះ? <small>What can IT see?</small></summary>
-      <p>ឈ្មោះដែលអ្នកបញ្ចូល ប្រភេទទូរសព្ទ IP ភាគរយថ្ម ម៉ោងដែលទំព័រនេះបើក និងសំណើដែលអ្នកផ្ញើ។ IT មិនអាចមើលរូបថត សារ ទីតាំង កម្មវិធី ឬបញ្ជាទូរសព្ទនេះតាមទំព័រនេះបានទេ។</p>
-      <p>The name you enter, the type of phone, its IP address, battery level, when this page is open, and the requests you send. Through this page IT cannot see your photos, messages, location or apps, and cannot control this phone.</p>
-      <button id="leave" type="button" class="plain" hidden>ផ្តាច់ឧបករណ៍នេះ <small>Disconnect this device</small></button>
+      <summary><span data-t="what_it_sees"></span></summary>
+      <p data-t="what_it_sees_text"></p>
+      <button id="leave" type="button" class="plain" hidden><span data-t="leave"></span></button>
     </details>
+    <select id="language"></select>
   </main>
   <script src="app.js"></script>
 </body>

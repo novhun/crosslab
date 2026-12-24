@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from crosslab_agent import commands, local, network, rules, store, usb, watchdog
+from crosslab_agent import commands, local, network, rules, store, texts, usb, watchdog
 from crosslab_agent.inventory import parse_dmidecode
 
 MON = datetime(2026, 1, 5, 12, 0)
@@ -426,3 +426,22 @@ def test_package_manager_of_each_distribution(monkeypatch, tool, want):
     assert commands._linux_packages("install", "htop", 60)[0] == 0 and ran[-1] == want
     commands._linux_packages("all", None, 60)
     assert None not in ran[-1] and ran[-1][0] == tool
+
+
+# ---------- languages ----------
+def test_english_texts_match_the_server():
+    from pathlib import Path
+    server = Path(__file__).resolve().parents[2] / "server/app/langs/en/agent.json"
+    assert json.loads(server.read_text(encoding="utf-8")) == texts.EN
+
+
+def test_messages_show_the_chosen_language_and_english():
+    zh = {"app_blocked": "{app}：不允许"}
+    assert texts.both(zh, "app_blocked", app="Steam").splitlines() == ["Steam：不允许", "Steam: this app is not allowed at this time."]
+    assert texts.both(None, "released") == texts.EN["released"]
+
+
+def test_support_form_in_the_chosen_language(api):
+    api.agent.policy = {**api.agent.policy, "texts": {"form_problem": "ບັນຫາ<b>"}}
+    page = httpx.get(httpx.post(f"{URL}/session/draft", json={"image": None}, headers={"X-CrossLab-Session": api.token}).json()["url"]).text
+    assert "ບັນຫາ&lt;b&gt; / Problem" in page and "[[" not in page

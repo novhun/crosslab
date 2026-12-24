@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..models import AccessRule, CategoryRule, Device, SoftwarePolicy, UsbDevice
-from . import settings
+from . import settings, texts
 
 
 def matches(kind: str, pattern: str, value: str) -> bool:
@@ -51,6 +51,7 @@ def _scoped(db: Session, model, dept):
 
 def device_policy(db: Session, d: Device) -> dict:
     dlp, prod, mon = settings.get(db, "dlp"), settings.get(db, "productivity"), settings.get(db, "monitoring")
+    general = settings.get(db, "general")
     access = [r for r in _scoped(db, AccessRule, d.department_id) if r.enabled]
     return {
         "isolated": d.isolated,
@@ -64,7 +65,8 @@ def device_policy(db: Session, d: Device) -> dict:
         "full_urls": mon.history and mon.full_urls,
         "screenshot": {"minutes": mon.screenshot_minutes, "start": mon.screenshot_start, "end": mon.screenshot_end} if periodic_screenshots(mon, d) else None,
         "clipboard": sorted(settings.ids(dlp.clipboard_words)) if dlp.clipboard_watch else None,
-        "org_name": settings.get(db, "general").org_name,
+        "org_name": general.org_name,
+        "texts": texts.load(general.language, "agent"),
         "rules": [{"kind": r.kind, "pattern": r.pattern, "action": r.action, "days": r.days, "start": r.start_time, "end": r.end_time}
                   for r in ordered([r for r in access if r.department_id]) + ordered([r for r in access if not r.department_id])],
     }

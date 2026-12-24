@@ -1,11 +1,12 @@
 import dayjs from "dayjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { page } from "./i18n";
 import { App } from "antd";
+
+const t = page("common");
 
 export type Row = Record<string, any>;
 
-export const lang: "km" | "en" = localStorage.getItem("lang") === "en" ? "en" : "km";
-export const t = (km: string, en: string) => (lang === "km" ? km : en);
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -38,7 +39,7 @@ export function useAct() {
     mutationFn: (a: { path: string; method?: string; body?: unknown; ok?: string }) => api(a.path, a.method ?? "POST", a.body),
     onSuccess: (_, a) => {
       client.invalidateQueries();
-      message.success(_?.detail ?? a.ok ?? t("បានរក្សាទុក", "Saved"));
+      message.success(_?.detail ?? a.ok ?? t("saved"));
     },
     onError: (e) => message.error(e.message, 6),
   });
@@ -58,7 +59,7 @@ export const bytes = (n?: number | null) => {
 export const duration = (s: number) => {
   const h = Math.floor(s / 3600);
   const m = Math.round((s % 3600) / 60);
-  return h ? `${h}${t(" ម៉ោង ", "h ")}${m}${t(" នាទី", "m")}` : `${m}${t(" នាទី", "m")}`;
+  return h ? `${h}${t("h")}${m}${t("m")}` : `${m}${t("m")}`;
 };
 /** kbit/s as people say it: 5 Mbps. 0 means no limit. */
 export const speed = (kbps?: number) => (!kbps ? "∞" : kbps >= 1000 ? `${+(kbps / 1000).toFixed(1)} Mbps` : `${kbps} kbps`);

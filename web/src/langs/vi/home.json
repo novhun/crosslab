@@ -1,0 +1,19 @@
+{
+  "open_the_3d_lab": "Mở phòng lab 3D",
+  "view": "Xem",
+  "install_the_agent_on_a_first": "Cài agent trên máy tính đầu tiên, máy sẽ hiện ở đây.",
+  "machines_online": "Máy đang trực tuyến",
+  "offline": "{n} máy ngoại tuyến",
+  "open_alerts": "Cảnh báo đang mở",
+  "critical": "nghiêm trọng",
+  "none_critical": "Không có cảnh báo nghiêm trọng",
+  "needs_a_look": "Cần xem lại",
+  "unknown_devices": "Thiết bị lạ",
+  "on_the_network_now": "Đang có trong mạng",
+  "usb_drives_blocked_24_h": "USB bị chặn (24 giờ)",
+  "not_registered": "Chưa đăng ký",
+  "open_tickets": "Yêu cầu đang mở",
+  "waiting": "Đang chờ",
+  "network_traffic_last_24_hours": "Lưu lượng mạng 24 giờ qua",
+  "recent_alerts": "Cảnh báo gần đây"
+}

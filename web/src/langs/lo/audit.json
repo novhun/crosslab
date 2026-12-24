@@ -1,0 +1,12 @@
+{
+  "the_log_is_intact": "ບັນທຶກຍັງຄົບຖ້ວນ",
+  "entries_checked_none_edited_or": "ກວດແລ້ວ {n} ລາຍການ, ບໍ່ມີການແກ້ໄຂ ຫຼື ລຶບ.",
+  "the_log_was_changed": "ບັນທຶກຖືກປ່ຽນແປງ",
+  "starting_at_entry": "ເລີ່ມຈາກລາຍການ {n}",
+  "who_did_what_to_which_machine_and": "ໃຜເຮັດຫຍັງ, ກັບເຄື່ອງໃດ, ແລະ ເມື່ອໃດ",
+  "check_integrity": "ກວດຄວາມຄົບຖ້ວນ",
+  "person": "ຜູ້ເຮັດ",
+  "action_e_g_device_isolate": "ການກະທຳ, ເຊັ່ນ device.isolate",
+  "who": "ໃຜ",
+  "target": "ເປົ້າໝາຍ"
+}

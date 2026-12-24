@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Setting
 from ..security import decrypt, encrypt
+from .texts import PATTERN
 
 
 def hhmm(v: str | None) -> str | None:
@@ -19,6 +20,8 @@ def hhmm(v: str | None) -> str | None:
 class General(BaseModel):
     org_name: str = "CrossLab"
     timezone: str = "Asia/Phnom_Penh"
+    # What the people at the machines and on their phones see. Everyone picks the dashboard language for themselves.
+    language: str = Field("km", pattern=PATTERN)
 
     @field_validator("timezone")
     @classmethod
@@ -129,7 +132,7 @@ class Reports(BaseModel):
     weekly: bool = False
     monthly: bool = False
     time: str = "07:00"
-    language: str = Field("km", pattern="^(km|en)$")
+    language: str = Field("km", pattern=PATTERN)
     email: bool = True
     recipients: str = ""
 

@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Badge as Count, Button, Dropdown, Grid as AntGrid, Layout, Menu, Result, Spin } from "antd";
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { api, lang, t, useGet, type Row } from "./lib";
+import { api, useGet, type Row } from "./lib";
 import Account from "./pages/Account";
 import Alerts from "./pages/Alerts";
 import Audit from "./pages/Audit";
@@ -15,13 +15,18 @@ import Jobs from "./pages/Jobs";
 import Login from "./pages/Login";
 import Network from "./pages/Network";
 import Reports from "./pages/Reports";
-import { AccessRules, Organization, Power } from "./pages/Simple";
+import Organization from "./pages/Organization";
+import Power from "./pages/Power";
+import Rules from "./pages/Rules";
 import Productivity from "./pages/Productivity";
 import Settings from "./pages/Settings";
 import Software from "./pages/Software";
 import Tickets from "./pages/Tickets";
 import { RANK } from "./lib";
-import { label, UserContext } from "./ui";
+import { page } from "./i18n";
+import { label, UserContext, LanguagePicker } from "./ui";
+
+const t = page("menu");
 
 /** A page that breaks shows this instead of blanking the whole dashboard. Changing page clears it. */
 class PageError extends Component<{ at: string; children: ReactNode }, { at?: string }> {
@@ -34,7 +39,7 @@ class PageError extends Component<{ at: string; children: ReactNode }, { at?: st
     if (this.state.at && this.state.at !== this.props.at) this.setState({ at: undefined });
   }
   render() {
-    return this.state.at === undefined ? this.props.children : <Result status="error" title={t("ទំព័រនេះមានបញ្ហា", "This page stopped working")} extra={<Button onClick={() => location.reload()}>{t("បើកឡើងវិញ", "Reload")}</Button>} />;
+    return this.state.at === undefined ? this.props.children : <Result status="error" title={t("this_page_stopped_working")} extra={<Button onClick={() => location.reload()}>{t("reload")}</Button>} />;
   }
 }
 
@@ -79,7 +84,7 @@ export default function App({ dark, toggleTheme }: { dark: boolean; toggleTheme:
   const user = session.data?.user;
   useLive(!!user);
   if (session.isLoading) return <div className="login"><Spin size="large" /></div>;
-  if (session.isError) return <Result status="warning" title={t("ភ្ជាប់ទៅ server មិនបាន", "The server cannot be reached")} extra={<Button onClick={() => session.refetch()}>{t("ព្យាយាមម្តងទៀត", "Try again")}</Button>} />;
+  if (session.isError) return <Result status="warning" title={t("the_server_cannot_be_reached")} extra={<Button onClick={() => session.refetch()}>{t("try_again")}</Button>} />;
   if (!user) return <Login setup={session.data?.setup_required} />;
   return <UserContext.Provider value={user}><Shell user={user} version={session.data!.version} dark={dark} toggleTheme={toggleTheme} /></UserContext.Provider>;
 }
@@ -99,33 +104,33 @@ function Shell({ user, version, dark, toggleTheme }: { user: Row; version: strin
   const small = !wide || folded;
   // Folded, there is no room for a heading: a line separates the groups instead.
   const group = (key: string, title: string, children: ReturnType<typeof item>[]) => (small ? [{ key: `${key}-line`, type: "divider" as const }, ...children] : [{ key, type: "group" as const, label: title, children }]);
-  const home = item("/", <DashboardOutlined />, t("ទិដ្ឋភាពរួម", "Overview"));
-  const productivity = item("/productivity", <BarChartOutlined />, t("ផលិតភាព", "Productivity"));
-  const reports = item("/reports", <FileTextOutlined />, t("របាយការណ៍", "Reports"));
+  const home = item("/", <DashboardOutlined />, t("overview"));
+  const productivity = item("/productivity", <BarChartOutlined />, t("productivity"));
+  const reports = item("/reports", <FileTextOutlined />, t("reports"));
   const menu = manager ? [home, productivity, reports] : [
     home,
-    item("/lab", <CodeSandboxOutlined />, t("Lab 3D និងបញ្ជា", "3D command center")),
-    ...group("g-assets", t("ម៉ាស៊ីន និងបណ្តាញ", "Machines & network"), [
-      item("/devices", <DesktopOutlined />, t("ម៉ាស៊ីន", "Machines")),
-      item("/network", <ApartmentOutlined />, t("បណ្តាញ", "Network"), overview?.unknown_hosts),
-      item("/software", <AppstoreOutlined />, t("កម្មវិធី និង License", "Software & licenses")),
+    item("/lab", <CodeSandboxOutlined />, t("3d_command_center")),
+    ...group("g-assets", t("machines_network"), [
+      item("/devices", <DesktopOutlined />, t("machines")),
+      item("/network", <ApartmentOutlined />, t("network"), overview?.unknown_hosts),
+      item("/software", <AppstoreOutlined />, t("software_licenses")),
     ]),
-    ...group("g-control", t("ការបញ្ជា", "Control"), [
-      item("/jobs", <ThunderboltOutlined />, t("បញ្ជាពីចម្ងាយ", "Remote jobs")),
-      item("/power", <PoweroffOutlined />, t("កាលវិភាគបិទបើក", "Power schedule")),
-      item("/rules", <StopOutlined />, t("ច្បាប់តាមផ្នែក", "Access rules")),
+    ...group("g-control", t("control"), [
+      item("/jobs", <ThunderboltOutlined />, t("remote_jobs")),
+      item("/power", <PoweroffOutlined />, t("power_schedule")),
+      item("/rules", <StopOutlined />, t("access_rules")),
     ]),
-    ...group("g-security", t("សុវត្ថិភាព", "Security"), [
-      item("/alerts", <AlertOutlined />, t("ការជូនដំណឹង", "Alerts"), open),
-      item("/dlp", <SafetyOutlined />, t("ការពារទិន្នន័យ", "Data protection")),
-      ...(auditor ? [item("/audit", <AuditOutlined />, t("កំណត់ត្រាសវនកម្ម", "Audit log"))] : []),
+    ...group("g-security", t("security"), [
+      item("/alerts", <AlertOutlined />, t("alerts"), open),
+      item("/dlp", <SafetyOutlined />, t("data_protection")),
+      ...(auditor ? [item("/audit", <AuditOutlined />, t("audit_log"))] : []),
     ]),
-    ...group("g-people", t("បុគ្គលិក និងជំនួយ", "People & support"), [
-      item("/tickets", <CustomerServiceOutlined />, t("សំណើជំនួយ", "Tickets"), overview?.tickets),
+    ...group("g-people", t("people_support"), [
+      item("/tickets", <CustomerServiceOutlined />, t("tickets"), overview?.tickets),
       productivity,
       ...(admin ? [reports] : []),
     ]),
-    ...(admin ? group("g-system", t("ប្រព័ន្ធ", "System"), [item("/organization", <TeamOutlined />, t("ផ្នែក និងអ្នកប្រើ", "Departments & users")), item("/settings", <SettingOutlined />, t("ការកំណត់", "Settings"))]) : []),
+    ...(admin ? group("g-system", t("system"), [item("/organization", <TeamOutlined />, t("departments_users")), item("/settings", <SettingOutlined />, t("settings"))]) : []),
   ];
   return (
     <Layout style={{ minHeight: "100vh" }}>
@@ -135,11 +140,11 @@ function Shell({ user, version, dark, toggleTheme }: { user: Row; version: strin
       </Layout.Sider>
       <Layout>
         <Layout.Header style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, padding: "0 20px" }}>
-          <Button type="text" onClick={() => { localStorage.setItem("lang", lang === "km" ? "en" : "km"); location.reload(); }}>{lang === "km" ? "English" : "ខ្មែរ"}</Button>
-          <Button type="text" icon={<BulbOutlined />} onClick={toggleTheme} aria-label={t("ប្តូរពន្លឺ", "Switch theme")} />
+          <LanguagePicker />
+          <Button type="text" icon={<BulbOutlined />} onClick={toggleTheme} aria-label={t("switch_theme")} />
           <Dropdown menu={{ items: [
-            { key: "me", icon: <KeyOutlined />, label: t("គណនីខ្ញុំ", "My account"), onClick: () => go("/account") },
-            { key: "out", icon: <LogoutOutlined />, label: t("ចាកចេញ", "Sign out"), onClick: async () => { await api("/logout", "POST").catch(() => null); client.clear(); location.href = "/"; } },
+            { key: "me", icon: <KeyOutlined />, label: t("my_account"), onClick: () => go("/account") },
+            { key: "out", icon: <LogoutOutlined />, label: t("sign_out"), onClick: async () => { await api("/logout", "POST").catch(() => null); client.clear(); location.href = "/"; } },
           ] }}><Button type="text" icon={<UserOutlined />}>{user.full_name || user.username} · {label(user.role)}</Button></Dropdown>
         </Layout.Header>
         <Layout.Content style={{ padding: 20, minWidth: 0 }}>
@@ -159,7 +164,7 @@ function Shell({ user, version, dark, toggleTheme }: { user: Row; version: strin
             <Route path="/dlp" element={<Dlp />} />
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/power" element={<Power />} />
-            <Route path="/rules" element={<AccessRules />} />
+            <Route path="/rules" element={<Rules />} />
             </>}
             {["admin", "auditor"].includes(user.role) && <Route path="/audit" element={<Audit />} />}
             {RANK[user.role] >= 3 && <Route path="/organization" element={<Organization />} />}

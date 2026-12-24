@@ -1,0 +1,12 @@
+{
+  "the_log_is_intact": "កំណត់ត្រាត្រឹមត្រូវ",
+  "entries_checked_none_edited_or": "បានពិនិត្យ {n} ជួរ គ្មានការកែ ឬលុបទេ។",
+  "the_log_was_changed": "កំណត់ត្រាត្រូវបានកែប្រែ",
+  "starting_at_entry": "ចាប់ពីជួរលេខ {n}",
+  "who_did_what_to_which_machine_and": "អ្នកណាធ្វើអ្វី លើម៉ាស៊ីនណា នៅពេលណា",
+  "check_integrity": "ពិនិត្យភាពត្រឹមត្រូវ",
+  "person": "ឈ្មោះអ្នកធ្វើ",
+  "action_e_g_device_isolate": "សកម្មភាព ឧ. device.isolate",
+  "who": "អ្នកធ្វើ",
+  "target": "លើ"
+}

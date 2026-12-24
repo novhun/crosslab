@@ -1,0 +1,12 @@
+{
+  "power_schedule": "开关机计划",
+  "shut_down_at_night_to_save_power": "夜间关机省电，上班前用 Wake-on-LAN 唤醒",
+  "shut_down": "关机",
+  "wake": "唤醒",
+  "idle_min": "空闲（分钟）",
+  "shut_down_at": "关机时间",
+  "only_when_unused_for_minutes": "仅在无人使用超过（分钟）后",
+  "while_someone_is_working_the_agent": "有人使用时代理程序会等待，最长 4 小时。0 = 总是关机。用户会提前 5 分钟收到警告。",
+  "wake_at": "唤醒时间",
+  "needs_wake_on_lan_switched_on_in": "需要在 BIOS 中开启 Wake-on-LAN 并使用网线"
+}

@@ -1,6 +1,28 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const STATUS = { open: "បានទទួល / Received", in_progress: "កំពុងដោះស្រាយ / In progress", closed: "ចប់ / Done" };
+const LANGUAGES = { en: "English", km: "ខ្មែរ", zh: "中文", vi: "Tiếng Việt", lo: "ລາວ" };
+let texts = {};
+let last = null; // what the server sent last, to draw it again in another language
+const t = (key) => texts[key] || key;
+
+/** The person's own choice, else the phone's language, else the one set for the company. */
+async function language(choice) {
+  let own = null;
+  try {
+    if (choice) localStorage.setItem("lang", choice);
+    own = localStorage.getItem("lang");
+  } catch {
+    own = choice; // private window: remembered until the page closes
+  }
+  const l = own || navigator.languages.map((x) => x.split("-")[0]).find((x) => x in LANGUAGES) || "default";
+  texts = await fetch(`langs/${l}.json`).then((r) => r.json());
+  document.documentElement.lang = texts.lang === "zh" ? "zh-CN" : texts.lang;
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
+  $("language").setAttribute("aria-label", t("language"));
+  $("language").value = texts.lang;
+  if (last) draw(last);
+}
+
 let connected = false;
 let seen = [];
 
@@ -20,7 +42,7 @@ async function post(path, body) {
   try {
     r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-CrossLab": "1" }, body: JSON.stringify(body) });
   } catch {
-    throw Object.assign(new Error("ភ្ជាប់ទៅ server មិនបាន។ The server cannot be reached."), { status: 0 });
+    throw Object.assign(new Error(t("offline")), { status: 0 });
   }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(typeof d.detail === "string" ? d.detail : `Error ${r.status}`), { status: r.status });
@@ -40,6 +62,7 @@ function show(on) {
 }
 
 function draw(d) {
+  last = d;
   $("org").textContent = d.org;
   $("who").textContent = `${d.user} · ${d.name}`;
   for (const m of d.messages) {
@@ -47,17 +70,18 @@ function draw(d) {
     const box = document.createElement("article"), ok = document.createElement("button");
     box.dataset.id = m.id;
     box.textContent = m.text;
-    ok.textContent = "បានអាន / Read";
+    ok.dataset.t = "read";
+    ok.textContent = t("read");
     // Reported as delivered only when the person says so, not when the page happened to load it.
     ok.onclick = () => { seen.push(m.id); box.remove(); sync(); };
     box.append(ok);
     $("messages").append(box);
     navigator.vibrate?.(200);
   }
-  $("tickets").replaceChildren(...(d.tickets.length ? d.tickets : [{ title: "មិនទាន់មាន / None yet" }]).map((x) => {
+  $("tickets").replaceChildren(...(d.tickets.length ? d.tickets : [{ title: t("none_yet") }]).map((x) => {
     const li = document.createElement("li"), s = document.createElement("span");
     li.textContent = x.id ? `#${x.id} ${x.title}` : x.title;
-    s.textContent = STATUS[x.status] || "";
+    s.textContent = x.status ? t(`status_${x.status}`) : "";
     li.append(s);
     return li;
   }));
@@ -117,7 +141,7 @@ onSubmit("ticket", async (f, form) => {
     try {
       image = await photo(f.photo.files[0]);
     } catch {
-      throw new Error("អានរូបថតនេះមិនបាន។ This photo cannot be read; choose another or send without it.");
+      throw new Error(t("bad_photo"));
     }
   }
   await post("m/tickets", { title: f.title.value, description: f.description.value, priority: f.priority.value, image });
@@ -126,7 +150,7 @@ onSubmit("ticket", async (f, form) => {
 });
 
 $("leave").onclick = async () => {
-  if (!confirm("ផ្តាច់ឧបករណ៍នេះ? Disconnect this device?")) return;
+  if (!confirm(t("leave_sure"))) return;
   await post("m/leave", {}).catch(fail);
   location.reload();
 };
@@ -139,6 +163,8 @@ if (code) {
   history.replaceState(null, "", location.pathname);
 }
 $("join").elements.name.value = `${about().os} ${about().os_version}`.trim();
-sync();
+for (const [k, name] of Object.entries(LANGUAGES)) $("language").add(new Option(name, k));
+$("language").onchange = (e) => language(e.target.value);
+language().finally(sync);
 setInterval(() => connected && !document.hidden && sync(), 20000);
 document.addEventListener("visibilitychange", () => connected && !document.hidden && sync());

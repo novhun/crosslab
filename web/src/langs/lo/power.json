@@ -1,0 +1,12 @@
+{
+  "power_schedule": "ຕາຕະລາງເປີດປິດເຄື່ອງ",
+  "shut_down_at_night_to_save_power": "ປິດເຄື່ອງຕອນກາງຄືນເພື່ອປະຢັດໄຟ, ປຸກດ້ວຍ Wake-on-LAN ກ່ອນເວລາເຮັດວຽກ",
+  "shut_down": "ປິດເຄື່ອງ",
+  "wake": "ປຸກເຄື່ອງ",
+  "idle_min": "ບໍ່ໄດ້ໃຊ້ (ນາທີ)",
+  "shut_down_at": "ປິດເຄື່ອງເວລາ",
+  "only_when_unused_for_minutes": "ສະເພາະເມື່ອບໍ່ມີຄົນໃຊ້ເປັນເວລາ (ນາທີ)",
+  "while_someone_is_working_the_agent": "ຂະນະທີ່ມີຄົນເຮັດວຽກ agent ຈະລໍຖ້າສູງສຸດ 4 ຊົ່ວໂມງ. 0 = ປິດສະເໝີ. ຜູ້ໃຊ້ໄດ້ຮັບການເຕືອນລ່ວງໜ້າ 5 ນາທີ.",
+  "wake_at": "ປຸກເຄື່ອງເວລາ",
+  "needs_wake_on_lan_switched_on_in": "ຕ້ອງເປີດ Wake-on-LAN ໃນ BIOS ແລະ ໃຊ້ສາຍເຄືອຂ່າຍ"
+}

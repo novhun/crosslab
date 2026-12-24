@@ -1,0 +1,11 @@
+{
+  "access_rules_by_department": "按部门的访问规则",
+  "a_departments_own_rule_wins_over_a": "部门自己的规则优先于面向所有人的规则，有时段的规则优先于全天规则",
+  "rule": "规则",
+  "website_or_app": "网站或应用",
+  "hours": "时段",
+  "all_day": "全天",
+  "website_facebook_com_app_steam_or": "网站：facebook.com · 应用：steam 或 roblox*",
+  "empty_all_day": "留空 = 全天",
+  "note": "备注"
+}

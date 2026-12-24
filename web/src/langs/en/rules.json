@@ -1,0 +1,11 @@
+{
+  "access_rules_by_department": "Access rules by department",
+  "a_departments_own_rule_wins_over_a": "A department's own rule wins over a rule for everyone, and a rule with hours wins over an all-day rule",
+  "rule": "Rule",
+  "website_or_app": "Website or app",
+  "hours": "Hours",
+  "all_day": "All day",
+  "website_facebook_com_app_steam_or": "Website: facebook.com · App: steam or roblox*",
+  "empty_all_day": "Empty = all day",
+  "note": "Note"
+}

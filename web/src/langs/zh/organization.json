@@ -1,0 +1,15 @@
+{
+  "departments": "部门",
+  "download_limit": "下载限速",
+  "upload_limit": "上传限速",
+  "download_limit_per_machine_kbps": "每台机器下载限速 (kbps)",
+  "5000_5_mbps_0_no_limit_needs_the": "5000 = 5 Mbps · 0 = 不限速 · 需要先连接路由器",
+  "upload_limit_per_machine_kbps": "每台机器上传限速 (kbps)",
+  "dashboard_users": "控制台用户",
+  "role": "角色",
+  "last_sign_in": "最后登录",
+  "cannot_be_changed": "无法更改",
+  "operators_control_machines": "操作员可控制机器 · 审计员可查看审计日志 · 人事/经理只能看报告和工作效率 · 查看者只能查看",
+  "empty_keep_the_current_one": "留空 = 保持当前密码",
+  "active": "启用"
+}

@@ -5,7 +5,7 @@
 | ផ្នែក  | បច្ចេកវិទ្យា      | តួនាទី                                                                      |
 | ----------- | ----------------------------- | --------------------------------------------------------------------------------- |
 | `server/` | FastAPI, SQLAlchemy, Alembic  | API, database, ការជូនដំណឹង, bot                                        |
-| `web/`    | React, TypeScript, Ant Design | Dashboard (ខ្មែរ និងអង់គ្លេស)                                     |
+| `web/`    | React, TypeScript, Ant Design | Dashboard (៥ ភាសា)                                     |
 | `agent/`  | Python                        | កម្មវិធីលើម៉ាស៊ីននីមួយៗ, Watchdog, tray, browser extension |
 
 មុខងារទាំងអស់ និងស្ថានភាពតេស្ត៖ [CHECKLIST.md](CHECKLIST.md)។
@@ -178,7 +178,26 @@ CrossLab កត់ត្រាឈ្មោះកម្មវិធី និង�
 
  ការថតអេក្រង់ត្រូវមានមូលហេតុ ជូនដំណឹងដល់អ្នកប្រើ ហើយកត់ក្នុងកំណត់ត្រាសវនកម្ម។ សូមជូនដំណឹងជាលាយលក្ខណ៍អក្សរដល់បុគ្គលិក ឬសិស្ស មុនដំឡើង ហើយពិនិត្យច្បាប់ក្នុងតំបន់។
 
-## ១០. តេស្ត
+## ១០. ភាសា
+
+មាន ៥ ភាសា៖ English (`en`), ខ្មែរ (`km`), 中文 (`zh`), Tiếng Việt (`vi`), ລາວ (`lo`)។ អត្ថបទទាំងអស់នៅក្នុង JSON តាមទំព័រ៖
+
+```text
+web/src/langs/<ភាសា>/<ទំព័រ>.json      Dashboard (home, devices, settings, ...; common = ប្រើរួមគ្នា)
+server/app/langs/<ភាសា>/report.json    របាយការណ៍ PDF និង Excel
+server/app/langs/<ភាសា>/mobile.json    ទំព័រទូរសព្ទ
+server/app/langs/<ភាសា>/agent.json     សារ និងទម្រង់ជំនួយលើម៉ាស៊ីនបុគ្គលិក
+```
+
+- **Dashboard**៖ ម្នាក់ៗជ្រើសភាសារបស់ខ្លួននៅខាងលើស្តាំ ឬនៅទំព័រ login។
+- **បុគ្គលិក**៖ ការកំណត់ > ទូទៅ > ភាសាសម្រាប់បុគ្គលិក។ សារលើកុំព្យូទ័របង្ហាញភាសានោះ និងអង់គ្លេសខាងក្រោម។
+- **កែពាក្យ**៖ កែតម្លៃក្នុង JSON។ កុំប្តូរ key ឬអ្វីក្នុង `{}`។ សម្រាប់ Dashboard ដំណើរការ `npm run build` ក្នុង `web`។ សម្រាប់ server បើកវាឡើងវិញ។
+- **បន្ថែមភាសា**៖ ចម្លង folder `en` ទាំងពីរ បកប្រែ រួចបន្ថែមកូដភាសាទៅ `LANGUAGES` ក្នុង `web/src/i18n.ts`, `server/app/services/texts.py` និង `server/app/mobile/app.js`។ ក្នុង `web/src/start.tsx` បន្ថែមភាសានោះទៅ `ANTD`។
+- `node check-langs.mjs` (ដំណើរការមុន build រាល់ដង) ប្រាប់បើមានឃ្លាបាត់។
+
+ចំណងជើងការជូនដំណឹង ចម្លើយ bot/ផ្ទាំងបញ្ជា និងសារ error ពី server នៅជាអង់គ្លេស។
+
+## ១១. តេស្ត
 
 ```bash
 cd server && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest

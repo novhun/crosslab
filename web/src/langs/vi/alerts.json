@@ -1,0 +1,9 @@
+{
+  "acknowledge": "Đã tiếp nhận",
+  "resolve": "Đánh dấu đã xử lý",
+  "open": "Đang mở",
+  "acknowledged": "Đã tiếp nhận",
+  "severity": "Mức độ",
+  "title": "Tiêu đề",
+  "count": "Số lần"
+}

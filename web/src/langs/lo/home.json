@@ -1,0 +1,19 @@
+{
+  "open_the_3d_lab": "ເປີດຫ້ອງແລັບ 3D",
+  "view": "ເບິ່ງ",
+  "install_the_agent_on_a_first": "ຕິດຕັ້ງ agent ໃສ່ຄອມພິວເຕີເຄື່ອງທຳອິດ ແລ້ວມັນຈະສະແດງຢູ່ນີ້.",
+  "machines_online": "ເຄື່ອງທີ່ອອນລາຍ",
+  "offline": "ອອຟລາຍ {n} ເຄື່ອງ",
+  "open_alerts": "ການແຈ້ງເຕືອນທີ່ເປີດຢູ່",
+  "critical": "ຮ້າຍແຮງ",
+  "none_critical": "ບໍ່ມີອັນຮ້າຍແຮງ",
+  "needs_a_look": "ຕ້ອງກວດເບິ່ງ",
+  "unknown_devices": "ອຸປະກອນທີ່ບໍ່ຮູ້ຈັກ",
+  "on_the_network_now": "ຢູ່ໃນເຄືອຂ່າຍຕອນນີ້",
+  "usb_drives_blocked_24_h": "USB ທີ່ຖືກບລັອກ (24 ຊົ່ວໂມງ)",
+  "not_registered": "ບໍ່ໄດ້ລົງທະບຽນ",
+  "open_tickets": "ຄຳຮ້ອງທີ່ເປີດຢູ່",
+  "waiting": "ລໍຖ້າ",
+  "network_traffic_last_24_hours": "ການຈະລາຈອນເຄືອຂ່າຍ 24 ຊົ່ວໂມງຜ່ານມາ",
+  "recent_alerts": "ການແຈ້ງເຕືອນຫຼ້າສຸດ"
+}

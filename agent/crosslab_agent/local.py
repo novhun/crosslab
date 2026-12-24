@@ -13,6 +13,7 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import texts
 from .rules import blocked_domains
 from .store import SESSION, write
 
@@ -23,18 +24,18 @@ BROWSERS = ("chrome", "google chrome", "msedge", "microsoft edge", "firefox", "b
 PRIVATE = re.compile(r"incognito|inprivate|private browsing", re.I)
 MAX_BODY = 20 * 1024 * 1024
 
-FORM = """<!doctype html><html lang="km"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ស្នើសុំជំនួយ IT</title>
-<style>body{font:16px/1.6 system-ui,"Khmer OS","Noto Sans Khmer",sans-serif;max-width:560px;margin:40px auto;padding:0 20px;color:#1f2328}
+FORM = """<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>[[form_title]]</title>
+<style>body{font:16px/1.6 system-ui,"Khmer OS","Noto Sans Khmer","Noto Sans Lao","Microsoft YaHei",sans-serif;max-width:560px;margin:40px auto;padding:0 20px;color:#1f2328}
 label{display:block;margin:18px 0 6px;font-weight:600}input[type=text],textarea,select{width:100%;box-sizing:border-box;font:inherit;padding:9px 12px;border:1px solid #c9ced6;border-radius:8px}
 button{margin-top:22px;font:inherit;font-weight:600;padding:10px 26px;border:0;border-radius:8px;background:#1677ff;color:#fff;cursor:pointer}img{width:100%;border:1px solid #c9ced6;border-radius:8px;margin-top:8px}
 .row{display:flex;gap:8px;align-items:center;margin-top:20px}.row label{margin:0}p{color:#59636e}</style>
-<h1>ស្នើសុំជំនួយ IT<br><small>IT support request</small></h1><p>ព័ត៌មានម៉ាស៊ីននេះនឹងភ្ជាប់ទៅដោយស្វ័យប្រវត្តិ។ This computer's details are attached automatically.</p>
-<form method="post"><label for="t">បញ្ហា / Problem</label><input id="t" type="text" name="title" required minlength="3" maxlength="200" autofocus>
-<label for="d">ពិពណ៌នា / Details</label><textarea id="d" name="description" rows="5" maxlength="5000"></textarea>
-<label for="p">កម្រិតបន្ទាន់ / Priority</label><select id="p" name="priority"><option value="normal">ធម្មតា / Normal</option><option value="high">បន្ទាន់ / Urgent</option><option value="low">មិនប្រញាប់ / Low</option></select>
-<!--SHOT--><button>ផ្ញើ / Send</button></form></html>"""
-SHOT = """<div class="row"><input type="checkbox" id="s" name="shot" value="1" checked><label for="s">ភ្ជាប់រូបថតអេក្រង់នេះ / Attach this screenshot</label></div><img alt="Screenshot" src="data:image/jpeg;base64,%s">"""
-DONE = """<!doctype html><html lang="km"><meta charset="utf-8"><title>CrossLab</title><body style="font:18px system-ui,'Khmer OS',sans-serif;text-align:center;margin-top:18vh"><h1>%s</h1><p>%s</p></body></html>"""
+<h1>[[form_title]]</h1><p>[[form_intro]]</p>
+<form method="post"><label for="t">[[form_problem]]</label><input id="t" type="text" name="title" required minlength="3" maxlength="200" autofocus>
+<label for="d">[[form_details]]</label><textarea id="d" name="description" rows="5" maxlength="5000"></textarea>
+<label for="p">[[form_priority]]</label><select id="p" name="priority"><option value="normal">[[form_normal]]</option><option value="high">[[form_high]]</option><option value="low">[[form_low]]</option></select>
+<!--SHOT--><button>[[form_send]]</button></form></html>"""
+SHOT = """<div class="row"><input type="checkbox" id="s" name="shot" value="1" checked><label for="s">[[form_shot]]</label></div><img alt="Screenshot" src="data:image/jpeg;base64,%s">"""
+DONE = """<!doctype html><html><meta charset="utf-8"><title>CrossLab</title><body style="font:18px system-ui,'Khmer OS',sans-serif;text-align:center;margin-top:18vh"><h1>%s</h1><p>%s</p></body></html>"""
 
 
 class LocalApi:
@@ -126,7 +127,7 @@ class LocalApi:
             self.activity(str(d.get("app") or ""), float(d.get("idle") or 0), str(d.get("user") or "")[:120], str(d.get("title") or "")[:255])
             out, self.outbox = self.outbox, []
             p = self.agent.policy
-            return {"do": out, "tracking": p.get("tracking", False), "org": p.get("org_name", "CrossLab"), "titles": bool(p.get("tracking") and p.get("window_titles")), "clipboard": p.get("clipboard"),
+            return {"do": out, "tracking": p.get("tracking", False), "org": p.get("org_name", "CrossLab"), "titles": bool(p.get("tracking") and p.get("window_titles")), "clipboard": p.get("clipboard"), "texts": p.get("texts"),
                     "sees": [k for k, on in (("history", p.get("history")), ("titles", p.get("window_titles")), ("urls", p.get("full_urls")), ("screenshots", p.get("screenshot")), ("clipboard", p.get("clipboard") is not None)) if on]}
         if path == "/session/clipboard":
             if self.agent.policy.get("clipboard") is not None:
@@ -216,11 +217,15 @@ class LocalApi:
     # ---------- support form ----------
     def ticket(self, h, method: str, id: str, raw: bytes) -> None:
         draft = self.drafts.get(id)
-        page = lambda code, title, text: self.reply(h, code, DONE % (html.escape(title), html.escape(text)), "text/html")
+        own = self.agent.policy.get("texts")
+        lines = lambda key, **v: html.escape(texts.both(own, key, **v)).replace("\n", "<br>")
+        page = lambda code, key, **v: self.reply(h, code, DONE % (lines(key, **v), lines(key + "_help")), "text/html")
         if not draft:
-            return page(404, "ទំព័រនេះហួសសុពលភាព", "Open the form again from the tray icon.")
+            return page(404, "form_expired")
         if method == "GET":
-            return self.reply(h, 200, FORM.replace("<!--SHOT-->", SHOT.replace("%s", draft["image"]) if draft.get("image") else ""), "text/html")
+            form = FORM.replace("<!--SHOT-->", SHOT if draft.get("image") else "")
+            form = re.sub(r"\[\[(\w+)\]\]", lambda m: texts.label(own, m[1]), form)
+            return self.reply(h, 200, form.replace("%s", draft.get("image") or ""), "text/html")
         from urllib.parse import parse_qs
         f = {k: v[0] for k, v in parse_qs(raw.decode()).items()}
         try:
@@ -228,8 +233,8 @@ class LocalApi:
                                                     "priority": f.get("priority", "normal"), "image": draft["image"] if f.get("shot") else None})
         except Exception as e:
             log.warning("ticket not sent: %s", e)
-            return page(502, "ផ្ញើមិនបាន", "The server cannot be reached. Go back and try again; your text is still there.")
+            return page(502, "form_failed")
         self.drafts.pop(id, None)
-        page(200, f"✓ បានផ្ញើសំណើ #{r['id']}", "Your request was sent. You can close this page.")
+        page(200, "form_sent", id=r["id"])
 
 

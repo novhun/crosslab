@@ -1,0 +1,10 @@
+{
+  "machines_alerts_productivity_files": "机器、警报、工作效率、复制出去的文件和工单，提供 PDF 和 Excel",
+  "report_made": "报告已生成",
+  "make_a_report": "生成报告",
+  "period": "期间",
+  "made": "生成时间",
+  "not_sent": "未发送",
+  "email_it_to_the_recipients_in": "通过电子邮件发送给设置中的收件人？",
+  "send": "发送"
+}

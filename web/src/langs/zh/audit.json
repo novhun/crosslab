@@ -1,0 +1,12 @@
+{
+  "the_log_is_intact": "日志完整无损",
+  "entries_checked_none_edited_or": "已检查 {n} 条记录，没有被修改或删除。",
+  "the_log_was_changed": "日志被改动过",
+  "starting_at_entry": "从第 {n} 条开始",
+  "who_did_what_to_which_machine_and": "谁在何时对哪台机器做了什么",
+  "check_integrity": "检查完整性",
+  "person": "人员",
+  "action_e_g_device_isolate": "操作，例如 device.isolate",
+  "who": "操作人",
+  "target": "对象"
+}

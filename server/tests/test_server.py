@@ -391,7 +391,7 @@ def test_ticket_from_the_tray(admin, enroll, db):
     t = admin.get("/api/tickets").json()[0]
     assert t["device"] == "PC-1" and t["screenshot_id"] and t["device_info"]["hostname"] == "PC-1" and alerts(db, "ticket")
     admin.put(f"/api/tickets/{t['id']}", json={"title": t["title"], "status": "closed"})
-    assert "closed" in pc.get("/agent/v1/commands").json()[0]["payload"]["text"]
+    assert "បានបិទ" in pc.get("/agent/v1/commands").json()[0]["payload"]["text"]
 
 
 # ---------- updates and database ----------

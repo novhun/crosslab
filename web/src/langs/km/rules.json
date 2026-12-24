@@ -1,0 +1,11 @@
+{
+  "access_rules_by_department": "ច្បាប់ប្រើប្រាស់តាមផ្នែក",
+  "a_departments_own_rule_wins_over_a": "ច្បាប់របស់ផ្នែកមានអាទិភាពលើច្បាប់សម្រាប់ទាំងអស់គ្នា ហើយច្បាប់ដែលមានម៉ោងមានអាទិភាពលើច្បាប់ពេញមួយថ្ងៃ",
+  "rule": "ច្បាប់",
+  "website_or_app": "វេបសាយ ឬកម្មវិធី",
+  "hours": "ម៉ោង",
+  "all_day": "ពេញមួយថ្ងៃ",
+  "website_facebook_com_app_steam_or": "វេបសាយ៖ facebook.com · កម្មវិធី៖ steam ឬ roblox*",
+  "empty_all_day": "ទុកទទេ = ពេញមួយថ្ងៃ",
+  "note": "កំណត់ចំណាំ"
+}

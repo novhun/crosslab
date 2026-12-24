@@ -1,0 +1,18 @@
+{
+  "software_machines": "机器",
+  "versions": "版本",
+  "all_software": "所有软件",
+  "software_on": "安装于",
+  "matches": "匹配",
+  "used_seats": "已用 / 授权数",
+  "over": "超出",
+  "vendor": "供应商",
+  "text_to_find_in_the_software_name": "在软件名称中查找的文字",
+  "seats": "授权数",
+  "expiry_date": "到期日期",
+  "blocked_allowed_list": "禁止与允许列表",
+  "software_rule": "软件规则",
+  "label": "标签",
+  "software_name": "软件名称",
+  "part_of_the_name_is_enough_for": "只需名称的一部分，例如 Steam"
+}

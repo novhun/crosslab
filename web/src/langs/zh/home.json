@@ -1,0 +1,19 @@
+{
+  "open_the_3d_lab": "打开 3D 实验室",
+  "view": "查看",
+  "install_the_agent_on_a_first": "在第一台电脑上安装代理程序后，它就会显示在这里。",
+  "machines_online": "在线机器",
+  "offline": "{n} 台离线",
+  "open_alerts": "未处理警报",
+  "critical": "严重",
+  "none_critical": "无严重警报",
+  "needs_a_look": "需要查看",
+  "unknown_devices": "未知设备",
+  "on_the_network_now": "当前在网络中",
+  "usb_drives_blocked_24_h": "被阻止的 U 盘（24 小时）",
+  "not_registered": "未登记",
+  "open_tickets": "未完成工单",
+  "waiting": "等待中",
+  "network_traffic_last_24_hours": "最近 24 小时网络流量",
+  "recent_alerts": "最新警报"
+}

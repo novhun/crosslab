@@ -1,0 +1,11 @@
+{
+  "access_rules_by_department": "Quy tắc truy cập theo phòng ban",
+  "a_departments_own_rule_wins_over_a": "Quy tắc riêng của phòng ban được ưu tiên hơn quy tắc chung, và quy tắc có khung giờ được ưu tiên hơn quy tắc cả ngày",
+  "rule": "Quy tắc",
+  "website_or_app": "Trang web hoặc ứng dụng",
+  "hours": "Giờ",
+  "all_day": "Cả ngày",
+  "website_facebook_com_app_steam_or": "Trang web: facebook.com · Ứng dụng: steam hoặc roblox*",
+  "empty_all_day": "Để trống = cả ngày",
+  "note": "Ghi chú"
+}

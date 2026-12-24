@@ -1,0 +1,14 @@
+{
+  "change_password": "ប្តូរពាក្យសម្ងាត់",
+  "current_password": "ពាក្យសម្ងាត់បច្ចុប្បន្ន",
+  "new_password_10_characters": "ពាក្យសម្ងាត់ថ្មី (១០ តួឡើង)",
+  "change": "ប្តូរ",
+  "two_step_sign_in_2fa": "ការផ្ទៀងផ្ទាត់ ២ ជំហាន (2FA)",
+  "it_is_on_enter_your_password_to": "បានបើកហើយ។ ដើម្បីបិទ សូមបញ្ចូលពាក្យសម្ងាត់។",
+  "turn_off": "បិទ 2FA",
+  "scan_this_with_google": "ស្កេនជាមួយ Google Authenticator ឬកម្មវិធីស្រដៀងគ្នា",
+  "6_digit_code": "លេខកូដ ៦ ខ្ទង់",
+  "confirm": "បញ្ជាក់",
+  "this_account_can_control_every": "គណនីនេះអាចបញ្ជាកុំព្យូទ័រទាំងអស់ ដូច្នេះសូមបើក 2FA។",
+  "turn_on": "បើក 2FA"
+}

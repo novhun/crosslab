@@ -1,7 +1,7 @@
 :root { --bg: #f3f5f8; --card: #fff; --ink: #1d232b; --muted: #5d6875; --line: #d3d9e1; --blue: #1265de; --red: #b42332; --green: #14804a; }
 @media (prefers-color-scheme: dark) { :root { --bg: #10141a; --card: #1a2028; --ink: #edf0f4; --muted: #a3adba; --line: #353e4a; --blue: #3b86ee; --red: #ff8d97; --green: #55cf90; } }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, "Noto Sans Khmer", "Khmer OS", "Khmer Sangam MN", sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, "Noto Sans Khmer", "Noto Sans Lao", "Khmer OS", "Khmer Sangam MN", sans-serif; }
 [hidden] { display: none !important; }
 header { display: flex; gap: 12px; align-items: center; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; }
 header div { flex: 1; min-width: 0; line-height: 1.35; }

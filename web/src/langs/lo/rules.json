@@ -1,0 +1,11 @@
+{
+  "access_rules_by_department": "ກົດການເຂົ້າເຖິງຕາມພະແນກ",
+  "a_departments_own_rule_wins_over_a": "ກົດຂອງພະແນກມີຄວາມສຳຄັນກວ່າກົດສຳລັບທຸກຄົນ, ແລະ ກົດທີ່ມີຊົ່ວໂມງມີຄວາມສຳຄັນກວ່າກົດໝົດມື້",
+  "rule": "ກົດ",
+  "website_or_app": "ເວັບໄຊ ຫຼື ແອັບ",
+  "hours": "ຊົ່ວໂມງ",
+  "all_day": "ໝົດມື້",
+  "website_facebook_com_app_steam_or": "ເວັບໄຊ: facebook.com · ແອັບ: steam ຫຼື roblox*",
+  "empty_all_day": "ຫວ່າງ = ໝົດມື້",
+  "note": "ໝາຍເຫດ"
+}

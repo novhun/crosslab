@@ -1,0 +1,19 @@
+{
+  "open_the_3d_lab": "បើក Lab 3D",
+  "view": "មើល",
+  "install_the_agent_on_a_first": "ដំឡើង Agent លើកុំព្យូទ័រដំបូង រួចវានឹងបង្ហាញនៅទីនេះ។",
+  "machines_online": "ម៉ាស៊ីន Online",
+  "offline": "{n} Offline",
+  "open_alerts": "ការជូនដំណឹងដែលបើក",
+  "critical": "ធ្ងន់ធ្ងរ",
+  "none_critical": "គ្មានធ្ងន់ធ្ងរ",
+  "needs_a_look": "ត្រូវពិនិត្យ",
+  "unknown_devices": "ឧបករណ៍មិនស្គាល់",
+  "on_the_network_now": "ក្នុងបណ្តាញឥឡូវនេះ",
+  "usb_drives_blocked_24_h": "USB ត្រូវបានបិទ (២៤ ម៉ោង)",
+  "not_registered": "មិនបានចុះបញ្ជី",
+  "open_tickets": "សំណើជំនួយ",
+  "waiting": "រង់ចាំ",
+  "network_traffic_last_24_hours": "ចរាចរណ៍បណ្តាញ ២៤ ម៉ោង",
+  "recent_alerts": "ការជូនដំណឹងថ្មីៗ"
+}

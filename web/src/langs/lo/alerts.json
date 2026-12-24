@@ -1,0 +1,9 @@
+{
+  "acknowledge": "ຮັບຊາບ",
+  "resolve": "ແກ້ໄຂແລ້ວ",
+  "open": "ເປີດຢູ່",
+  "acknowledged": "ຮັບຊາບແລ້ວ",
+  "severity": "ລະດັບ",
+  "title": "ຫົວຂໍ້",
+  "count": "ຈຳນວນ"
+}

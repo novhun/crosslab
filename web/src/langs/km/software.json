@@ -1,0 +1,18 @@
+{
+  "software_machines": "ចំនួនម៉ាស៊ីន",
+  "versions": "កំណែ",
+  "all_software": "កម្មវិធីទាំងអស់",
+  "software_on": "លើម៉ាស៊ីន",
+  "matches": "ពាក្យស្វែងរក",
+  "used_seats": "ប្រើ / មាន",
+  "over": "លើស",
+  "vendor": "អ្នកលក់",
+  "text_to_find_in_the_software_name": "ពាក្យស្វែងរកក្នុងឈ្មោះកម្មវិធី",
+  "seats": "ចំនួន License",
+  "expiry_date": "ថ្ងៃផុតកំណត់",
+  "blocked_allowed_list": "បញ្ជីហាម និងអនុញ្ញាត",
+  "software_rule": "ច្បាប់កម្មវិធី",
+  "label": "ស្លាក",
+  "software_name": "ឈ្មោះកម្មវិធី",
+  "part_of_the_name_is_enough_for": "ផ្នែកមួយនៃឈ្មោះក៏បាន ឧ. Steam"
+}

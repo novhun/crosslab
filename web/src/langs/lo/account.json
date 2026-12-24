@@ -1,0 +1,14 @@
+{
+  "change_password": "ປ່ຽນລະຫັດຜ່ານ",
+  "current_password": "ລະຫັດຜ່ານປັດຈຸບັນ",
+  "new_password_10_characters": "ລະຫັດຜ່ານໃໝ່ (10 ຕົວຂຶ້ນໄປ)",
+  "change": "ປ່ຽນ",
+  "two_step_sign_in_2fa": "ເຂົ້າສູ່ລະບົບສອງຂັ້ນຕອນ (2FA)",
+  "it_is_on_enter_your_password_to": "ເປີດຢູ່ແລ້ວ. ປ້ອນລະຫັດຜ່ານເພື່ອປິດ.",
+  "turn_off": "ປິດ",
+  "scan_this_with_google": "ສະແກນດ້ວຍ Google Authenticator ຫຼື ແອັບທີ່ຄ້າຍຄືກັນ",
+  "6_digit_code": "ລະຫັດ 6 ຕົວເລກ",
+  "confirm": "ຢືນຢັນ",
+  "this_account_can_control_every": "ບັນຊີນີ້ຄວບຄຸມຄອມພິວເຕີໄດ້ທຸກເຄື່ອງ, ສະນັ້ນກະລຸນາເປີດໃຊ້.",
+  "turn_on": "ເປີດ"
+}

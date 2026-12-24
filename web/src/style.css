@@ -54,3 +54,5 @@ pre.output { background: #14171c; color: #e6e9ee; padding: 12px; border-radius: 
 }
 .side .ant-menu-item-group-title { padding: 9px 24px 2px !important; font-size: 12px; font-weight: 600; line-height: 1.6; color: var(--muted); }
 .side.ant-menu-inline .ant-menu-item { height: 33px; line-height: 33px; margin-block: 1px; }
+.login { position: relative; }
+.login-lang { position: absolute; top: 12px; right: 12px; }

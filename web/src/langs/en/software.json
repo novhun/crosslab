@@ -1,0 +1,18 @@
+{
+  "software_machines": "Machines",
+  "versions": "Versions",
+  "all_software": "All software",
+  "software_on": "On",
+  "matches": "Matches",
+  "used_seats": "Used / seats",
+  "over": "over",
+  "vendor": "Vendor",
+  "text_to_find_in_the_software_name": "Text to find in the software name",
+  "seats": "Seats",
+  "expiry_date": "Expiry date",
+  "blocked_allowed_list": "Blocked & allowed list",
+  "software_rule": "Software rule",
+  "label": "Label",
+  "software_name": "Software name",
+  "part_of_the_name_is_enough_for": "Part of the name is enough, for example Steam"
+}

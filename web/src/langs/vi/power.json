@@ -1,0 +1,12 @@
+{
+  "power_schedule": "Lịch bật tắt máy",
+  "shut_down_at_night_to_save_power": "Tắt máy ban đêm để tiết kiệm điện, đánh thức bằng Wake-on-LAN trước giờ làm",
+  "shut_down": "Tắt máy",
+  "wake": "Bật máy",
+  "idle_min": "Không dùng (phút)",
+  "shut_down_at": "Tắt máy lúc",
+  "only_when_unused_for_minutes": "Chỉ khi không sử dụng trong (phút)",
+  "while_someone_is_working_the_agent": "Khi có người đang làm việc, agent sẽ chờ tối đa 4 giờ. 0 = luôn tắt. Người dùng được cảnh báo trước 5 phút.",
+  "wake_at": "Bật máy lúc",
+  "needs_wake_on_lan_switched_on_in": "Cần bật Wake-on-LAN trong BIOS và dùng cáp mạng"
+}

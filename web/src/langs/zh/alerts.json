@@ -1,0 +1,9 @@
+{
+  "acknowledge": "确认收到",
+  "resolve": "解决",
+  "open": "未处理",
+  "acknowledged": "已确认",
+  "severity": "严重程度",
+  "title": "标题",
+  "count": "次数"
+}

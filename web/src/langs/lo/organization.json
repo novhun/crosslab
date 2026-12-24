@@ -1,0 +1,15 @@
+{
+  "departments": "ພະແນກ",
+  "download_limit": "ຈຳກັດການດາວໂຫຼດ",
+  "upload_limit": "ຈຳກັດການອັບໂຫຼດ",
+  "download_limit_per_machine_kbps": "ຈຳກັດການດາວໂຫຼດຕໍ່ເຄື່ອງ (kbps)",
+  "5000_5_mbps_0_no_limit_needs_the": "5000 = 5 Mbps · 0 = ບໍ່ຈຳກັດ · ຕ້ອງເຊື່ອມຕໍ່ router ກ່ອນ",
+  "upload_limit_per_machine_kbps": "ຈຳກັດການອັບໂຫຼດຕໍ່ເຄື່ອງ (kbps)",
+  "dashboard_users": "ຜູ້ໃຊ້ແຜງຄວບຄຸມ",
+  "role": "ບົດບາດ",
+  "last_sign_in": "ເຂົ້າລະບົບຄັ້ງສຸດທ້າຍ",
+  "cannot_be_changed": "ປ່ຽນບໍ່ໄດ້",
+  "operators_control_machines": "ພະນັກງານ IT ຄວບຄຸມເຄື່ອງ · ຜູ້ກວດສອບອ່ານບັນທຶກການກວດສອບ · HR / ຜູ້ຈັດການເບິ່ງໄດ້ແຕ່ລາຍງານ ແລະ ຜະລິດຕະພາບ · ຜູ້ເບິ່ງເບິ່ງໄດ້ຢ່າງດຽວ",
+  "empty_keep_the_current_one": "ຫວ່າງ = ໃຊ້ອັນປັດຈຸບັນຕໍ່ໄປ",
+  "active": "ໃຊ້ງານຢູ່"
+}

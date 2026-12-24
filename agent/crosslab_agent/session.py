@@ -20,7 +20,7 @@ from pathlib import Path
 
 import httpx
 
-from . import VERSION
+from . import VERSION, texts
 from .store import SESSION, SYSTEM, read_json, run
 
 TITLE = "CrossLab"
@@ -171,25 +171,14 @@ def lock_screen() -> None:
         run(["loginctl", "lock-session"])
 
 
-SEES = {
-    "history": ("ប្រវត្តិកម្មវិធី និងវេបសាយតាមម៉ោង", "when each program and website was used"),
-    "titles": ("ចំណងជើង window", "window titles"),
-    "urls": ("អាសយដ្ឋានទំព័រវេបសាយ", "addresses of visited pages"),
-    "screenshots": ("រូបថតអេក្រង់តាមកាលកំណត់", "scheduled screenshots"),
-    "clipboard": ("ពិនិត្យរកទិន្នន័យសម្ងាត់ពេល copy (មិនផ្ញើអត្ថបទ)", "a check for sensitive data when copying (the text is not sent)"),
-}
 NOTICED = Path.home() / ".crosslab-notice.json"
-
-
-def sees_text(keys) -> tuple[str, str]:
-    known = [SEES[k] for k in keys if k in SEES]
-    return ", ".join(k for k, _ in known), ", ".join(e for _, e in known)
 
 
 class Session:
     def __init__(self):
         self.sees: list[str] | None = None  # unknown until the agent has answered
         self.clip_seen = ""
+        self.texts: dict | None = None
         self.icon = None
         self.org = TITLE
         self.connected = False
@@ -208,6 +197,10 @@ class Session:
                 app = foreground_app() if tracking else ""
                 r = self.call("/session/sync", {"app": app, "title": window_title() if titles else "", "idle": idle_seconds(), "user": user})
                 self.connected, tracking, titles, self.org = True, r["tracking"], r.get("titles", False), r["org"]
+                if r.get("texts") != self.texts:
+                    self.texts = r.get("texts")
+                    if self.icon:
+                        self.icon.update_menu()
                 self.announce(r.get("sees", []))
                 if r.get("clipboard") is not None:
                     self.check_clipboard(r["clipboard"], app or foreground_app())
@@ -217,6 +210,13 @@ class Session:
                 self.connected = False
             time.sleep(5)
 
+    def both(self, key: str, sees: list[str], **values) -> str:
+        """Like texts.both, for a sentence that ends in a list of what is monitored."""
+        known = [k for k in sees if f"sees_{k}" in texts.EN]
+        line = lambda t: texts.say(t, key, list=", ".join(texts.say(t, f"sees_{k}") for k in known), **values)
+        own, en = line(self.texts), line(None)
+        return own if own == en else f"{own}\n{en}"
+
     def announce(self, sees: list[str]) -> None:
         """Everyone who uses this computer is told once about each kind of monitoring that was switched on."""
         if sees == self.sees:
@@ -225,8 +225,7 @@ class Session:
         told = read_json(NOTICED, [])
         new = [k for k in sees if k not in told]
         if new:
-            km, en = sees_text(new)
-            notify(f"{self.org} បានបើក៖ {km}\n{self.org} switched on: {en}", self.icon)
+            notify(self.both("switched_on", new, org=self.org), self.icon)
         if sorted(told) != sorted(sees):  # forgets what was switched off, so switching it on again is announced again
             try:
                 NOTICED.write_text(json.dumps(sees))
@@ -248,7 +247,7 @@ class Session:
         elif a["type"] == "lock":
             lock_screen()
         elif a["type"] == "screenshot":
-            notify(f"IT ({a['by']}) បានថតអេក្រង់នេះ។ មូលហេតុ៖ {a['reason']}\nIT took a screenshot of this screen.", self.icon, quiet=a.get("auto", False))
+            notify(texts.both(self.texts, "screenshot", by=a["by"], reason=a["reason"]), self.icon, quiet=a.get("auto", False))
             try:
                 self.call("/session/screenshot", {"command_id": a["command_id"], "image": capture()})
             except Exception as e:
@@ -262,13 +261,11 @@ class Session:
         try:
             webbrowser.open(self.call("/session/draft", {"image": image})["url"])
         except (httpx.HTTPError, OSError):
-            notify("CrossLab មិនដំណើរការទេ។ The agent is not running.", self.icon)
+            notify(texts.both(self.texts, "not_running"), self.icon)
 
     def about(self, *_) -> None:
-        km, en = sees_text(self.sees or [])
-        more = f"\n\nបើកបន្ថែម៖ {km}\nAlso switched on: {en}" if km else ""
-        notify("IT អាចឃើញ៖ ព័ត៌មានម៉ាស៊ីន កម្មវិធីដែលបានប្រើ ពេលទំនេរ USB និងឯកសារដែលចម្លងចេញ។ រូបថតអេក្រង់ត្រូវបានជូនដំណឹងជានិច្ច។\n"
-               "IT can see: machine details, programs used, idle time, USB drives and files copied out. Screenshots are always announced." + more, self.icon)
+        more = "\n\n" + self.both("also_on", self.sees) if self.sees else ""
+        notify(texts.both(self.texts, "about") + more, self.icon)
 
     def run(self) -> int:
         threading.Thread(target=self.loop, daemon=True).start()
@@ -280,8 +277,8 @@ class Session:
             d.rounded_rectangle((4, 4, 60, 60), 14, fill="#1677ff")
             d.line([(18, 33), (28, 43), (46, 22)], fill="white", width=7, joint="curve")
             self.icon = pystray.Icon("crosslab", img, TITLE, pystray.Menu(
-                pystray.MenuItem("ស្នើសុំជំនួយ IT / IT support", self.support, default=True),
-                pystray.MenuItem("IT អាចឃើញអ្វីខ្លះ? / What can IT see?", self.about),
+                pystray.MenuItem(lambda _: texts.say(self.texts, "menu_support"), self.support, default=True),
+                pystray.MenuItem(lambda _: texts.say(self.texts, "menu_about"), self.about),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem(lambda _: f"{self.org} · {VERSION} · {'●' if self.connected else '○'}", None, enabled=False)))
             self.icon.run()

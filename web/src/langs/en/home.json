@@ -1,0 +1,19 @@
+{
+  "open_the_3d_lab": "Open the 3D lab",
+  "view": "View",
+  "install_the_agent_on_a_first": "Install the agent on a first computer and it shows up here.",
+  "machines_online": "Machines online",
+  "offline": "{n} offline",
+  "open_alerts": "Open alerts",
+  "critical": "critical",
+  "none_critical": "None critical",
+  "needs_a_look": "Needs a look",
+  "unknown_devices": "Unknown devices",
+  "on_the_network_now": "On the network now",
+  "usb_drives_blocked_24_h": "USB drives blocked (24 h)",
+  "not_registered": "Not registered",
+  "open_tickets": "Open tickets",
+  "waiting": "Waiting",
+  "network_traffic_last_24_hours": "Network traffic, last 24 hours",
+  "recent_alerts": "Recent alerts"
+}

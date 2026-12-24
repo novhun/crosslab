@@ -1,0 +1,12 @@
+{
+  "the_log_is_intact": "The log is intact",
+  "entries_checked_none_edited_or": "{n} entries checked, none edited or deleted.",
+  "the_log_was_changed": "The log was changed",
+  "starting_at_entry": "Starting at entry {n}",
+  "who_did_what_to_which_machine_and": "Who did what, to which machine, and when",
+  "check_integrity": "Check integrity",
+  "person": "Person",
+  "action_e_g_device_isolate": "Action, e.g. device.isolate",
+  "who": "Who",
+  "target": "Target"
+}

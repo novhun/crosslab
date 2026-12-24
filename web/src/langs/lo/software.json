@@ -1,0 +1,18 @@
+{
+  "software_machines": "ເຄື່ອງ",
+  "versions": "ເວີຊັນ",
+  "all_software": "ຊອບແວທັງໝົດ",
+  "software_on": "ຢູ່ໃນ",
+  "matches": "ກົງກັບ",
+  "used_seats": "ໃຊ້ແລ້ວ / ຈຳນວນສິດ",
+  "over": "ເກີນ",
+  "vendor": "ຜູ້ຂາຍ",
+  "text_to_find_in_the_software_name": "ຄຳທີ່ຈະຊອກໃນຊື່ຊອບແວ",
+  "seats": "ຈຳນວນສິດ",
+  "expiry_date": "ວັນໝົດອາຍຸ",
+  "blocked_allowed_list": "ລາຍຊື່ຫ້າມ ແລະ ອະນຸຍາດ",
+  "software_rule": "ກົດຊອບແວ",
+  "label": "ປ້າຍ",
+  "software_name": "ຊື່ຊອບແວ",
+  "part_of_the_name_is_enough_for": "ບາງສ່ວນຂອງຊື່ກໍພຽງພໍ, ເຊັ່ນ Steam"
+}

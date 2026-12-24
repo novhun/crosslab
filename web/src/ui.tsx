@@ -1,13 +1,22 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, TimePicker, type TableProps } from "antd";
+import { DeleteOutlined, EditOutlined, GlobalOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { Button, Checkbox, Dropdown, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, TimePicker, type TableProps } from "antd";
 import dayjs from "dayjs";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { RANK, t, ticks, useAct, useGet, type Row } from "./lib";
+import { LANGUAGES, lang, messages, page, setLang, type Lang } from "./i18n";
+import { RANK, ticks, useAct, useGet, type Row } from "./lib";
+
+const t = page("common");
 
 export const UserContext = createContext<Row>({});
 export const useRole = (): string => useContext(UserContext).role;
 export const useCan = (role: string) => RANK[useContext(UserContext).role] >= RANK[role];
+
+export const LanguagePicker = () => (
+  <Dropdown menu={{ selectedKeys: [lang], items: Object.entries(LANGUAGES).map(([key, label]) => ({ key, label: <span lang={key}>{label}</span> })), onClick: (e) => setLang(e.key as Lang) }}><Button type="text" icon={<GlobalOutlined />}>{LANGUAGES[lang]}</Button></Dropdown>
+);
+
+export const On = ({ v }: { v: boolean }) => (v ? <Tag color="green">{t("on")}</Tag> : <Tag>{t("off")}</Tag>);
 
 export const Head = ({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) => (
   <div className="page-head">
@@ -20,29 +29,14 @@ export const Head = ({ title, sub, children }: { title: string; sub?: string; ch
 );
 
 // ---------- labels: always colour plus words ----------
-const LABELS: Record<string, [string, string, string]> = {
-  critical: ["red", "ធ្ងន់ធ្ងរ", "Critical"], warning: ["gold", "ប្រុងប្រយ័ត្ន", "Warning"], info: ["blue", "ព័ត៌មាន", "Info"],
-  open: ["red", "បើក", "Open"], ack: ["blue", "បានទទួលដឹង", "Acknowledged"], resolved: ["green", "ដោះស្រាយរួច", "Resolved"],
-  in_progress: ["blue", "កំពុងដោះស្រាយ", "In progress"], closed: ["green", "បិទ", "Closed"],
-  queued: ["default", "រង់ចាំ", "Queued"], running: ["processing", "កំពុងដំណើរការ", "Running"], success: ["green", "ជោគជ័យ", "Success"], failed: ["red", "បរាជ័យ", "Failed"],
-  expired: ["default", "ផុតកំណត់", "Expired"], canceled: ["default", "បោះបង់", "Canceled"],
-  allowed: ["green", "អនុញ្ញាត", "Allowed"], allow: ["green", "អនុញ្ញាត", "Allow"], blocked: ["red", "ហាមឃាត់", "Blocked"], block: ["red", "ហាមឃាត់", "Block"],
-  block_failed: ["volcano", "បិទមិនបាន", "Could not block"], removed: ["default", "ដកចេញ", "Removed"], added: ["blue", "បន្ថែម", "Added"], changed: ["gold", "ផ្លាស់ប្តូរ", "Changed"],
-  productive: ["blue", "មានផលិតភាព", "Productive"], unproductive: ["orange", "គ្មានផលិតភាព", "Unproductive"], neutral: ["cyan", "អព្យាក្រឹត", "Neutral"],
-  high: ["red", "បន្ទាន់", "Urgent"], normal: ["default", "ធម្មតា", "Normal"], low: ["default", "មិនប្រញាប់", "Low"],
-  app: ["default", "កម្មវិធី", "App"], domain: ["default", "វេបសាយ", "Website"], usb: ["default", "USB", "USB"], cloud: ["default", "Cloud", "Cloud"],
-  clipboard: ["default", "Clipboard", "Clipboard"], manager: ["geekblue", "HR / អ្នកគ្រប់គ្រងផ្នែក", "HR / Manager"],
-  admin: ["purple", "អ្នកគ្រប់គ្រង", "Admin"], operator: ["blue", "បុគ្គលិក IT", "Operator"], auditor: ["cyan", "សវនករ", "Auditor"], viewer: ["default", "អ្នកមើល", "Viewer"],
-  hardware_change: ["default", "គ្រឿងបន្លាស់", "Hardware"], unauthorized_software: ["default", "កម្មវិធីក្រៅ", "Software"], disk_full: ["default", "Disk ជិតពេញ", "Disk space"],
-  disk_forecast: ["default", "ព្យាករ Disk", "Disk forecast"], cpu_hot: ["default", "CPU ក្តៅ", "CPU heat"], battery_worn: ["default", "ថ្មទ្រុឌទ្រោម", "Battery"],
-  network_anomaly: ["default", "បណ្តាញខុសប្រក្រតី", "Network anomaly"], usb_blocked: ["default", "USB", "USB"], agent_tamper: ["default", "រំខាន Agent", "Tampering"],
-  app_blocked: ["default", "បិទកម្មវិធី", "App closed"], ticket: ["default", "សំណើជំនួយ", "Ticket"], login_lockout: ["default", "ចាក់សោគណនី", "Lockout"], offline: ["default", "Offline", "Offline"],
-  rogue_device: ["default", "ឧបករណ៍មិនស្គាល់", "Unknown device"], network_attack: ["default", "ការវាយប្រហារបណ្តាញ", "Network attack"], router_error: ["default", "Router", "Router"],
-  daily: ["default", "ប្រចាំថ្ងៃ", "Daily"], weekly: ["default", "ប្រចាំសប្ដាហ៍", "Weekly"], monthly: ["default", "ប្រចាំខែ", "Monthly"], custom: ["default", "តាមតម្រូវការ", "On request"],
-  license_overuse: ["default", "License លើស", "License"], license_expiry: ["default", "License ផុតកំណត់", "License"], update_available: ["default", "កំណែថ្មី", "Update"],
+const COLORS: Record<string, string> = {
+  critical: "red", warning: "gold", info: "blue", open: "red", ack: "blue", resolved: "green", in_progress: "blue", closed: "green", running: "processing",
+  success: "green", failed: "red", allowed: "green", allow: "green", blocked: "red", block: "red", block_failed: "volcano", added: "blue", changed: "gold",
+  productive: "blue", unproductive: "orange", neutral: "cyan", high: "red", manager: "geekblue", admin: "purple", operator: "blue", auditor: "cyan",
 };
-export const label = (v: string) => (LABELS[v] ? t(LABELS[v][1], LABELS[v][2]) : v);
-export const Badge = ({ v }: { v?: string | null }) => (v ? <Tag color={LABELS[v]?.[0]}>{label(v)}</Tag> : null);
+const labels: Record<string, string> = messages("labels");
+export const label = (v: string) => labels[v] ?? v;
+export const Badge = ({ v }: { v?: string | null }) => (v ? <Tag color={COLORS[v]}>{label(v)}</Tag> : null);
 
 // ---------- table with search ----------
 export function Grid<T extends Row>({ search = true, extra, ...p }: TableProps<T> & { search?: boolean; extra?: ReactNode }) {
@@ -55,7 +49,7 @@ export function Grid<T extends Row>({ search = true, extra, ...p }: TableProps<T
     <>
       {(search || extra) && (
         <Space wrap style={{ marginBottom: 12 }}>
-          {search && <Input allowClear prefix={<SearchOutlined />} placeholder={t("ស្វែងរក", "Search")} aria-label={t("ស្វែងរក", "Search")} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 240 }} />}
+          {search && <Input allowClear prefix={<SearchOutlined />} placeholder={t("search")} aria-label={t("search")} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 240 }} />}
           {extra}
         </Space>
       )}
@@ -66,19 +60,16 @@ export function Grid<T extends Row>({ search = true, extra, ...p }: TableProps<T
 
 // ---------- forms ----------
 export type Field = { name: string; label: string; type?: "text" | "area" | "number" | "select" | "switch" | "time" | "days" | "department" | "password" | "code"; options?: string[] | { value: any; label: string }[]; required?: boolean; help?: string; initial?: any; min?: number; max?: number };
-export const DAY_NAMES = lang7();
-function lang7() {
-  return t("ចន្ទ,អង្គារ,ពុធ,ព្រហ,សុក្រ,សៅរ៍,អាទិត្យ", "Mon,Tue,Wed,Thu,Fri,Sat,Sun").split(",");
-}
-export const days = (v: string) => (v.split(",").length === 7 ? t("រាល់ថ្ងៃ", "Every day") : v.split(",").map((d) => DAY_NAMES[+d]).join(" "));
+export const DAY_NAMES = t("day_names").split(",");
+export const days = (v: string) => (v.split(",").length === 7 ? t("every_day") : v.split(",").map((d) => DAY_NAMES[+d]).join(" "));
 export const useDepartments = () => {
   const list = useGet<Row[]>("/departments").data ?? [];
-  return { list, name: (id?: number | null) => (id ? (list.find((d) => d.id === id)?.name ?? "?") : t("ទាំងអស់", "Everyone")) };
+  return { list, name: (id?: number | null) => (id ? (list.find((d) => d.id === id)?.name ?? "?") : t("everyone")) };
 };
 
 export const DepartmentSelect = (p: { value?: number | null; onChange?: (v: number | null) => void; placeholder?: string; id?: string }) => {
   const { list } = useDepartments();
-  return <Select id={p.id} allowClear value={p.value ?? undefined} onChange={(v) => p.onChange?.(v ?? null)} placeholder={p.placeholder ?? t("គ្រប់ផ្នែក", "All departments")} options={list.map((d) => ({ value: d.id, label: d.name }))} style={{ minWidth: 180 }} />;
+  return <Select id={p.id} allowClear value={p.value ?? undefined} onChange={(v) => p.onChange?.(v ?? null)} placeholder={p.placeholder ?? t("all_departments")} options={list.map((d) => ({ value: d.id, label: d.name }))} style={{ minWidth: 180 }} />;
 };
 
 const TimeField = ({ value, onChange, id }: { value?: string | null; onChange?: (v: string | null) => void; id?: string }) => (
@@ -96,7 +87,7 @@ export function Fields({ fields }: { fields: Field[] }) {
       select: <Select options={f.options?.map((o) => (typeof o === "string" ? { value: o, label: label(o) } : o))} />,
     }[f.type ?? "text"];
     return (
-      <Form.Item key={f.name} name={f.name} label={f.label} extra={f.help} valuePropName={f.type === "switch" ? "checked" : "value"} rules={f.required ? [{ required: true, message: t("ត្រូវបំពេញ", "Required") }] : undefined}>
+      <Form.Item key={f.name} name={f.name} label={f.label} extra={f.help} valuePropName={f.type === "switch" ? "checked" : "value"} rules={f.required ? [{ required: true, message: t("required") }] : undefined}>
         {input}
       </Form.Item>
     );
@@ -109,7 +100,7 @@ export function FormModal({ title, fields, row, onClose, onSave, okText }: { tit
   const [busy, setBusy] = useState(false);
   const initial = row && Object.fromEntries(fields.map((f) => [f.name, row[f.name] ?? f.initial]));
   return (
-    <Modal title={title} open={!!row} onCancel={onClose} okText={okText ?? t("រក្សាទុក", "Save")} cancelText={t("បោះបង់", "Cancel")} confirmLoading={busy} destroyOnHidden width={600}
+    <Modal title={title} open={!!row} onCancel={onClose} okText={okText ?? t("save")} cancelText={t("cancel")} confirmLoading={busy} destroyOnHidden width={600}
       onOk={async () => {
         const v = await form.validateFields();
         setBusy(true);
@@ -135,13 +126,13 @@ export function Crud({ path, title, fields, columns, addText, extraActions }: { 
   const [row, setRow] = useState<Row | null>(null);
   return (
     <>
-      <Grid loading={isLoading} dataSource={data} extra={admin && <Button type="primary" icon={<PlusOutlined />} onClick={() => setRow({})}>{addText ?? t("បន្ថែម", "Add")}</Button>}
+      <Grid loading={isLoading} dataSource={data} extra={admin && <Button type="primary" icon={<PlusOutlined />} onClick={() => setRow({})}>{addText ?? t("add")}</Button>}
         columns={[...(columns ?? []), ...(admin || extraActions ? [{ key: "actions", align: "right" as const, render: (_: any, r: Row) => (
           <Space>
             {extraActions?.(r)}
-            {admin && <Button size="small" icon={<EditOutlined />} aria-label={t("កែ", "Edit")} onClick={() => setRow(r)} />}
-            {admin && <Popconfirm title={t("លុបមែនទេ?", "Delete this?")} okText={t("លុប", "Delete")} cancelText={t("ទេ", "No")} okButtonProps={{ danger: true }} onConfirm={() => act.mutate({ path: `${path}/${r.id}`, method: "DELETE", ok: t("បានលុប", "Deleted") })}>
-              <Button size="small" danger icon={<DeleteOutlined />} aria-label={t("លុប", "Delete")} />
+            {admin && <Button size="small" icon={<EditOutlined />} aria-label={t("edit")} onClick={() => setRow(r)} />}
+            {admin && <Popconfirm title={t("delete_this")} okText={t("delete")} cancelText={t("no")} okButtonProps={{ danger: true }} onConfirm={() => act.mutate({ path: `${path}/${r.id}`, method: "DELETE", ok: t("deleted") })}>
+              <Button size="small" danger icon={<DeleteOutlined />} aria-label={t("delete")} />
             </Popconfirm>}
           </Space>) }] : [])]} />
       <FormModal title={title} fields={fields} row={row} onClose={() => setRow(null)} onSave={(v) => act.mutateAsync({ path: row?.id ? `${path}/${row.id}` : path, method: row?.id ? "PUT" : "POST", body: v })} />
