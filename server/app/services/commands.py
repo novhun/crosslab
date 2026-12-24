@@ -21,6 +21,8 @@ def is_online(d: Device) -> bool:
 
 
 def queue(db: Session, device: Device, type: str, payload: dict, by: str, job: Job | None = None) -> Command:
+    if device.kind != "agent" and type != "message":
+        raise ValueError(f"{device.name} is a phone without the agent; it can only receive messages")
     minutes = SHORT_LIVED.get(type, 7 * 24 * 60)
     c = Command(device_id=device.id, type=type, payload=payload, created_by=by, job_id=job.id if job else None,
                 expires_at=now() + timedelta(minutes=minutes))

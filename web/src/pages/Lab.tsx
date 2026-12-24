@@ -34,7 +34,7 @@ function useItems() {
       const id = `d:${d.id}`;
       rows.set(id, d);
       items.push({
-        id, kind: server ? "server" : "pc", zone: server ? "server" : d.department_id ? `dept:${d.department_id}` : "none", name: d.name, sub: d.assigned_user || d.ip || d.os, online: d.online,
+        id, kind: server ? "server" : d.kind === "mobile" ? "device" : "pc", zone: server ? "server" : d.department_id ? `dept:${d.department_id}` : "none", name: d.name, sub: d.assigned_user || d.ip || d.os, online: d.online,
         state: d.isolated ? "blocked" : !d.online ? "offline" : (worst.get(d.id) ?? "ok"), cpu: m.cpu, mem: m.mem, disk: m.disks?.length ? Math.max(...m.disks.map((x: Row) => x.percent)) : undefined,
         temp: m.temp, rate: d.online ? ((m.sent ?? 0) + (m.recv ?? 0)) / 60 : 0, score: scores.get(d.id),
       });
@@ -141,18 +141,21 @@ function One({ item, row, router, box, onFly, onClose }: { item: Item; row: Row;
   const run = (kind: string, extra: Row = {}) => act.mutateAsync({ path: "/jobs", body: { kind, device_ids: [row.id], ...extra }, ok: t("បានផ្ញើ", "Sent") });
   const sure = (kind: string, name: string, title: string) => <Popconfirm title={title} getPopupContainer={box} onConfirm={() => run(kind, { delay: 300 })}><Button size="small" danger={kind === "shutdown"}>{name}</Button></Popconfirm>;
   const m = row.metrics ?? {};
+  const phone = row.kind === "mobile";
   return (
     <aside className="lab-panel" aria-label={item.name}>
       <header><div><b>{item.name}</b><Tag color={COLORS[item.state]}>{STATE_TEXT[item.state]}</Tag></div><Space size={4}><Button size="small" type="text" icon={<AimOutlined />} aria-label={t("មើលជិត", "Look closer")} onClick={onFly} /><Button size="small" type="text" icon={<CloseOutlined />} aria-label={t("បិទផ្ទាំង", "Close")} onClick={onClose} /></Space></header>
       <p>{agent ? `${row.os} ${row.os_version}` : row.vendor || row.mac}<br />{row.ip}{row.assigned_user && ` · ${row.assigned_user}`}</p>
-      {agent && item.online && <>
+      {agent && !phone && item.online && <>
         <Bar name="CPU" v={item.cpu} /><Bar name="RAM" v={item.mem} /><Bar name="Disk" v={item.disk} />
         <p>↑ {bytes(m.sent)} · ↓ {bytes(m.recv)} {t("ក្នុងមួយនាទី", "per minute")}{m.temp != null && ` · ${Math.round(m.temp)}°C`}{item.score != null && <><br />{t("ពិន្ទុផលិតភាពថ្ងៃនេះ", "Productivity today")}: {item.score}%</>}</p>
       </>}
       {!item.online && <p>{t("ឃើញចុងក្រោយ", "Last seen")} {when(row.last_seen)}</p>}
       {(row.isolate_reason || row.block_reason) && <Alert type="error" title={row.isolate_reason || row.block_reason} style={{ marginBottom: 10 }} />}
-      {agent && !row.enforcing && <p className="stat-label">{t("Agent នេះមើលប៉ុណ្ណោះ៖ ការបញ្ជាដែលប្តូរម៉ាស៊ីននឹងត្រូវបដិសេធ។", "This agent only observes: commands that change the machine are refused.")}</p>}
-      {operator && agent && <Space wrap size={6}>
+      {agent && !phone && !row.enforcing && <p className="stat-label">{t("Agent នេះមើលប៉ុណ្ណោះ៖ ការបញ្ជាដែលប្តូរម៉ាស៊ីននឹងត្រូវបដិសេធ។", "This agent only observes: commands that change the machine are refused.")}</p>}
+      {phone && <p className="stat-label">{t("ទូរសព្ទ៖ ទទួលបានតែសារ។", "Phone: it can only receive messages.")}{m.battery_pct != null && ` · ${t("ថ្ម", "Battery")} ${m.battery_pct}%`}</p>}
+      {operator && phone && <Button size="small" onClick={() => setAsk("message")}>{t("ផ្ញើសារ", "Message")}</Button>}
+      {operator && agent && !phone && <Space wrap size={6}>
         {row.isolated ? <Button size="small" type="primary" onClick={() => act.mutate({ path: `/devices/${row.id}/release` })}>{t("ភ្ជាប់បណ្តាញវិញ", "Reconnect")}</Button> : <Button size="small" danger onClick={() => setAsk("isolate")}>{t("ផ្តាច់បណ្តាញ", "Cut off")}</Button>}
         {item.online ? <>
           <Button size="small" onClick={() => run("lock").catch(() => null)}>{t("ចាក់សោ", "Lock")}</Button>

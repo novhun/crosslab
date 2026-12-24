@@ -32,7 +32,7 @@ def power(db, local: datetime) -> None:
     for s in db.scalars(select(PowerSchedule).where(PowerSchedule.enabled.is_(True))):
         if str(local.weekday()) not in s.days.split(","):
             continue
-        q = select(Device).where(Device.revoked.is_(False))
+        q = select(Device).where(Device.revoked.is_(False), Device.kind == "agent")
         if s.department_id:
             q = q.where(Device.department_id == s.department_id)
         if due(s.shutdown_time, local, s.last_shutdown):
@@ -64,7 +64,7 @@ def offline(db) -> None:
     minutes = settings.get(db, "health").offline_alert_minutes
     if not minutes:
         return
-    for d in db.scalars(select(Device).where(Device.revoked.is_(False))):
+    for d in db.scalars(select(Device).where(Device.revoked.is_(False), Device.kind == "agent")):  # a phone is only online while its page is open
         if d.last_seen and now() - d.last_seen > timedelta(minutes=minutes):
             raise_alert(db, "offline", "warning", "Machine is offline", f"Last seen {d.last_seen} UTC", d)
         else:

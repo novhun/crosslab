@@ -36,9 +36,33 @@ cd ../server && .venv/bin/python -m app.cli run
 
 ## ២. បន្ថែមម៉ាស៊ីន
 
-ចូល **ម៉ាស៊ីន > បន្ថែមម៉ាស៊ីន** រួចធ្វើតាមជំហាន។ ទំព័រនោះផ្តល់ file zip និងពាក្យបញ្ជាសម្រាប់ Windows, macOS និង Linux។
+ចូល **ម៉ាស៊ីន > បន្ថែមម៉ាស៊ីន** បង្កើតលេខកូដ រួចជ្រើសផ្ទាំងតាម OS។ ចម្លងពាក្យបញ្ជាមួយបន្ទាត់ទៅបិទភ្ជាប់លើម៉ាស៊ីននោះ។ បើគ្មាន Python វាដំឡើងឱ្យដោយខ្លួនឯង។
 
-សូមចាប់ផ្តើមដោយបន្ថែម `--no-enforce` លើម៉ាស៊ីន ២ ឬ ៣ ជាមុន។ របៀបនេះមើលព័ត៌មានតែប៉ុណ្ណោះ វាមិនបិទ ឬប្តូរអ្វីឡើយ។
+| OS | Client | កំណត់ចំណាំ |
+| --- | --- | --- |
+| Windows 10 (1803), 11, Server 2019 ឡើងទៅ | Agent ពេញ | Intel/AMD និង ARM |
+| macOS 11 ឡើងទៅ | Agent ពេញ | Apple Silicon និង Intel |
+| Ubuntu, Debian, Fedora, RHEL/Rocky 9, openSUSE, Arch, Alpine, Raspberry Pi OS | Agent ពេញ | ត្រូវការ Python 3.9 ឡើងទៅ |
+| Android, iPhone, iPad, ChromeOS | ទំព័រ web | ស្នើសុំជំនួយ និងទទួលសារប៉ុណ្ណោះ |
+
+ពាក្យបញ្ជានោះផ្ទៀងផ្ទាត់ key ឬ checksum របស់ server មុនដំណើរការជា admin។ បើ server ប្តូរ IP ឬ update សូមបង្កើតលេខកូដថ្មី។
+
+សូមចាប់ផ្តើមដោយធីក **មើលប៉ុណ្ណោះ** (`--no-enforce`) លើម៉ាស៊ីន ២ ឬ ៣ ជាមុន។ របៀបនេះមើលព័ត៌មានតែប៉ុណ្ណោះ វាមិនបិទ ឬប្តូរអ្វីឡើយ។
+
+### ទូរសព្ទ និង Chromebook
+
+ទំព័រនេះបិទពីដំបូង។ ដើម្បីបើក ដាក់ក្នុង `server/.env` រួចបើក server ឡើងវិញ ហើយអនុញ្ញាត port 8444 ក្នុង firewall៖
+
+```text
+CROSSLAB_MOBILE_PORT=8444
+CROSSLAB_MOBILE_CERT=/path/fullchain.pem
+CROSSLAB_MOBILE_KEY=/path/privkey.pem
+CROSSLAB_MOBILE_URL=https://it.your-company.com:8444
+```
+
+- ត្រូវការ certificate ដែលទូរសព្ទទុកចិត្ត (ដូចជា Let's Encrypt សម្រាប់ឈ្មោះ domain របស់អ្នក)។ បើទុកទទេ browser នឹងព្រមាន។ កុំបង្រៀនបុគ្គលិកឱ្យចុចរំលងការព្រមាននោះ។
+- សារបង្ហាញតែពេលទំព័របើក។ មិនមាន push notification ទេ។
+- វាមិនអាចចាក់សោ មើលកម្មវិធី ឬបញ្ជាទូរសព្ទបានទេ។ ការងារនោះត្រូវការ MDM ដូចជា Android Enterprise ឬ Apple MDM។
 
 **មុនដំឡើងដោយមិនដាក់ `--no-enforce` សូមពិនិត្យការកំណត់ពីរនេះ ដែលបើកពីដំបូង៖**
 

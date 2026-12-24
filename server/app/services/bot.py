@@ -81,6 +81,8 @@ def handle(db: Session, text: str, actor: str) -> str:
     if len(found) != 1:
         return f"No machine matches {arg}." if not found else f"{len(found)} machines match {arg}; use the IP address."
     d = found[0]
+    if d.kind != "agent" and cmd not in ("device", "message"):
+        return f"{d.name} is a phone without the agent. Only /message works; /block needs its MAC address and the router."
     if cmd == "device":
         m = d.metrics or {}
         disk = max((x["percent"] for x in m.get("disks") or []), default=0)

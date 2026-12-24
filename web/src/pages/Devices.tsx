@@ -1,5 +1,5 @@
 import { DownloadOutlined, PlusOutlined } from "@ant-design/icons";
-import { Alert, Badge as Dot, Button, Form, InputNumber, Modal, Progress, Select, Space, Steps, Tag, Typography } from "antd";
+import { Alert, Badge as Dot, Button, Checkbox, Form, InputNumber, Modal, Progress, QRCode, Select, Space, Tabs, Tag, Typography } from "antd";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { t, useAct, useGet, when, type Row } from "../lib";
@@ -28,7 +28,7 @@ export default function Devices() {
       <Grid loading={isLoading} dataSource={rows} rowSelection={operator ? { selectedRowKeys: picked, onChange: (k) => setPicked(k as string[]) } : undefined}
         extra={<><DepartmentSelect value={dept} onChange={setDept} /><Select allowClear placeholder={t("ស្ថានភាព", "Status")} style={{ width: 170 }} value={state} onChange={setState} options={[{ value: "online", label: "Online" }, { value: "offline", label: "Offline" }, { value: "isolated", label: t("ផ្តាច់ពីបណ្តាញ", "Isolated") }]} /></>}
         columns={[
-          { title: t("ឈ្មោះ", "Name"), dataIndex: "name", sorter: (a, b) => a.name.localeCompare(b.name), render: (v, d) => <Space><Link to={`/devices/${d.id}`}>{v}</Link>{d.isolated && <Tag color="red">{t("ផ្តាច់ពីបណ្តាញ", "Isolated")}</Tag>}{!d.enforcing && <Tag>{t("មើលប៉ុណ្ណោះ", "Observe only")}</Tag>}</Space> },
+          { title: t("ឈ្មោះ", "Name"), dataIndex: "name", sorter: (a, b) => a.name.localeCompare(b.name), render: (v, d) => <Space><Link to={`/devices/${d.id}`}>{v}</Link>{d.isolated && <Tag color="red">{t("ផ្តាច់ពីបណ្តាញ", "Isolated")}</Tag>}{d.kind === "mobile" ? <Tag color="purple">{t("ទូរសព្ទ", "Phone")}</Tag> : !d.enforcing && <Tag>{t("មើលប៉ុណ្ណោះ", "Observe only")}</Tag>}</Space> },
           { title: t("ស្ថានភាព", "Status"), render: (_, d) => <Online d={d} /> },
           { title: "IP", dataIndex: "ip" },
           { title: t("ប្រព័ន្ធ", "System"), render: (_, d) => `${d.os} ${d.os_version}` },
@@ -48,6 +48,8 @@ export default function Devices() {
 function AddMachines({ onClose }: { onClose: () => void }) {
   const act = useAct();
   const [made, setMade] = useState<Row | null>(null);
+  const [observe, setObserve] = useState(false);
+  const flag = observe ? " --no-enforce" : "";
   const { data: tokens } = useGet<Row[]>("/enrollment-tokens");
   const Cmd = ({ text }: { text: string }) => <Typography.Paragraph copyable={{ text }} style={{ margin: "6px 0" }}><pre className="output">{text}</pre></Typography.Paragraph>;
   return (
@@ -70,14 +72,15 @@ function AddMachines({ onClose }: { onClose: () => void }) {
         </>
       ) : (
         <>
-          <Alert type="warning" showIcon style={{ marginBottom: 16 }} title={t("លេខកូដនេះបង្ហាញតែម្តងប៉ុណ្ណោះ", "This code is shown only once")} />
-          <Steps orientation="vertical" current={-1} items={[
-            { title: t("ទាញយក Agent រួចពន្លា (unzip) លើកុំព្យូទ័រនោះ", "Download the agent and unzip it on that computer"), content: <Button icon={<DownloadOutlined />} href="/api/agent-installer">crosslab-agent.zip</Button> },
-            { title: t("ដំឡើង Python 3.10 ឡើងទៅ បើមិនទាន់មាន", "Install Python 3.10 or newer if it is missing"), content: <Cmd text="winget install -e --id Python.Python.3.12 --scope machine" /> },
-            { title: t("Windows: បើក Terminal ជា Administrator ក្នុង folder នោះ", "Windows: open Terminal as Administrator in that folder"), content: <Cmd text={`py install.py ${made.args}`} /> },
-            { title: t("macOS ឬ Linux", "macOS or Linux"), content: <Cmd text={`sudo python3 install.py ${made.args}`} /> },
+          <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={t("លេខកូដនេះបង្ហាញតែម្តងប៉ុណ្ណោះ", "This code is shown only once")} />
+          <Checkbox checked={observe} onChange={(e) => setObserve(e.target.checked)}>{t("មើលប៉ុណ្ណោះ៖ មិនបិទ ឬប្តូរអ្វីលើម៉ាស៊ីន (ល្អសម្រាប់សាកដំបូង)", "Observe only: never block or change anything (good for a first try)")}</Checkbox>
+          <Tabs items={[
+            { key: "win", label: "Windows", children: <><p>{t("Windows 10, 11 និង Server 2019 ឡើងទៅ (Intel/AMD និង ARM)។ ចុចស្តាំលើ Start > Terminal (Admin) រួចបិទភ្ជាប់៖", "Windows 10, 11 and Server 2019 or newer (Intel/AMD and ARM). Right-click Start > Terminal (Admin), then paste:")}</p><Cmd text={observe ? made.commands.windows.replace(`-Token ${made.token}`, `-Token ${made.token} -NoEnforce`) : made.commands.windows} /></> },
+            { key: "mac", label: "macOS", children: <><p>{t("macOS 11 ឡើងទៅ (Apple Silicon និង Intel)។ បើក Terminal រួចបិទភ្ជាប់៖", "macOS 11 or newer (Apple silicon and Intel). Open Terminal, then paste:")}</p><Cmd text={made.commands.unix + flag} /></> },
+            { key: "linux", label: "Linux", children: <><p>Ubuntu, Debian, Mint, Fedora, RHEL, Rocky, openSUSE, Arch, Alpine, Raspberry Pi OS</p><Cmd text={made.commands.unix + flag} /><p>{t("បើគ្មាន curl៖", "Without curl:")}</p><Cmd text={made.commands.unix_wget + flag} /></> },
+            { key: "phone", label: t("ទូរសព្ទ និង Chromebook", "Phones & Chromebooks"), children: made.commands.mobile ? <><p>{t("Android, iPhone, iPad, ChromeOS។ ស្កេន QR នេះ បំពេញឈ្មោះ រួចបន្ថែមទៅ Home Screen។", "Android, iPhone, iPad, ChromeOS. Scan this, fill in the name, then add it to the home screen.")}</p><QRCode value={made.commands.mobile} size={200} /><p>{t("ទូរសព្ទអាចផ្ញើសំណើជំនួយ និងទទួលសារ។ ការចាក់សោ ឬបញ្ជាទូរសព្ទត្រូវការប្រព័ន្ធ MDM។", "Phones can ask for help and receive messages. Locking or controlling a phone needs an MDM system.")}</p></> : <Alert type="info" showIcon title={t("ទំព័រទូរសព្ទបិទ", "The phone page is off")} description={<>{t("ដាក់", "Set")} <code>CROSSLAB_MOBILE_PORT=8444</code> {t("ក្នុង server/.env រួចបើក server ឡើងវិញ។ មើល README សម្រាប់ certificate។", "in server/.env and restart the server. The README explains the certificate.")}</>} /> },
+            { key: "zip", label: t("ដំឡើងដោយដៃ", "By hand"), children: <><p>{t("ត្រូវការ Python 3.9 ឡើងទៅ។ ទាញយក ពន្លា រួចដំណើរការក្នុង folder នោះ (Windows ប្រើ py ជំនួស sudo python3)៖", "Needs Python 3.9 or newer. Download, unzip and run this in that folder (on Windows use py instead of sudo python3):")}</p><Button icon={<DownloadOutlined />} href="/api/agent-installer">crosslab-agent.zip</Button><Cmd text={`sudo python3 install.py ${made.args}${flag}`} /></> },
           ]} />
-          <p>{t("បើចង់មើលព័ត៌មានតែមិនឱ្យបិទ ឬប្តូរអ្វីលើម៉ាស៊ីន សូមបន្ថែម --no-enforce។", "To only observe a machine and never block or change anything on it, add --no-enforce.")}</p>
         </>
       )}
     </Modal>

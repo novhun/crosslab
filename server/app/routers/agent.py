@@ -33,7 +33,7 @@ def authenticate(db: Session, conn) -> Device:
     """Two independent proofs: the device's API key and the private key behind its certificate."""
     d = db.get(Device, conn.headers.get("x-device-id", "")[:32])
     key = conn.headers.get("authorization", "").removeprefix("Bearer ")
-    if not d or d.revoked or not hmac.compare_digest(d.key_hash, sha(key)):
+    if not d or d.revoked or d.kind != "agent" or not hmac.compare_digest(d.key_hash, sha(key)):
         raise HTTPException(401, "Unknown or revoked device")
     if config.require_mtls:
         cert = peer_certs.get(tuple(conn.client or ()), "")
@@ -52,6 +52,22 @@ def ca():
     return PlainTextResponse(pki.ca_pem())
 
 
+@router.get("/setup.sh")
+def setup_sh():
+    """Public, like the two below: they hold no secret. The token is only in the command on the dashboard."""
+    return Response(updates.setup_script("setup.sh"), media_type="text/x-shellscript")
+
+
+@router.get("/setup.ps1")
+def setup_ps1():
+    return Response(updates.setup_script("setup.ps1"), media_type="text/plain")
+
+
+@router.get("/installer.zip")
+def installer_zip():
+    return Response(updates.agent_installer(), media_type="application/zip")
+
+
 class EnrollIn(BaseModel):
     token: str
     csr: str = Field(max_length=10000)
@@ -60,15 +76,19 @@ class EnrollIn(BaseModel):
     os_version: str = Field("", max_length=255)
 
 
-@router.post("/enroll")
-def enroll(body: EnrollIn, request: Request, db: Session = Depends(get_db)):
+def use_token(db: Session, token: str) -> EnrollmentToken:
     # One conditional UPDATE, so two machines cannot both take the last use of a token.
-    used = db.execute(update(EnrollmentToken).where(EnrollmentToken.token_hash == sha(body.token), EnrollmentToken.revoked.is_(False),
+    used = db.execute(update(EnrollmentToken).where(EnrollmentToken.token_hash == sha(token), EnrollmentToken.revoked.is_(False),
                                                     EnrollmentToken.expires_at > now(), EnrollmentToken.uses < EnrollmentToken.max_uses)
                       .values(uses=EnrollmentToken.uses + 1))
     if not used.rowcount:
         raise HTTPException(403, "The enrollment token is wrong, used up or expired")
-    t = db.scalar(select(EnrollmentToken).where(EnrollmentToken.token_hash == sha(body.token)))
+    return db.scalar(select(EnrollmentToken).where(EnrollmentToken.token_hash == sha(token)))
+
+
+@router.post("/enroll")
+def enroll(body: EnrollIn, request: Request, db: Session = Depends(get_db)):
+    t = use_token(db, body.token)
     id, key = uid(), new_token()
     try:
         cert, fp = pki.sign_device(body.csr, id)
@@ -229,6 +249,10 @@ class TicketIn(BaseModel):
 
 @router.post("/tickets")
 def ticket(body: TicketIn, d: Device = Depends(device), db: Session = Depends(get_db)):
+    return add_ticket(db, d, body)
+
+
+def add_ticket(db: Session, d: Device, body: TicketIn) -> dict:
     shot = store_image(db, d, body.image, body.reporter, "Attached to a support request") if body.image else None
     hw = d.hardware or {}
     t = Ticket(device_id=d.id, reporter=body.reporter, title=body.title, description=body.description, priority=body.priority, screenshot_id=shot.id if shot else None,

@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from .config import ROOT_DIR, config, version
 from .db import SessionLocal, engine
 from .models import User
-from .routers import agent, auth, crud, devices, hooks, network, operations, reports
+from .routers import agent, auth, crud, devices, hooks, mobile, network, operations, reports
 from .security import COOKIE, session_user
 from .services.hub import hub
 from .services.migrate import upgrade
@@ -95,3 +95,7 @@ if DIST.exists():
 
 agent_app = FastAPI(title="CrossLab agent API", docs_url=None, redoc_url=None, openapi_url=None)
 agent_app.include_router(agent.router)
+
+mobile_app = FastAPI(title="CrossLab for phones", docs_url=None, redoc_url=None, openapi_url=None)
+mobile_app.include_router(mobile.router)
+mobile_app.middleware("http")(mobile.guard)

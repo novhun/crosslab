@@ -28,12 +28,13 @@ export default function Device() {
   const act = useAct();
   const { modal } = App.useApp();
   const { data: d, error } = useGet<Row>(`/devices/${id}`);
-  const [hours, setHours] = useState(24);
+    const [hours, setHours] = useState(24);
   const { data: metrics } = useGet<Row[]>(`/devices/${id}/metrics?hours=${hours}`);
   const [edit, setEdit] = useState(false);
   const [reason, setReason] = useState<"isolate" | "screenshot" | null>(null);
   const [job, setJob] = useState(false);
-  const operator = useCan("operator");
+  const phone = d?.kind === "mobile";
+  const operator = useCan("operator") && !phone;
   const admin = useCan("admin");
   if (error) return <Alert type="error" title={error.message} />;
   if (!d) return <Skeleton active />;
@@ -56,7 +57,8 @@ export default function Device() {
         ] }}><EditOutlined /> {t("កែ", "Edit")}</Dropdown.Button>}
       </Head>
       {d.isolated && <Alert type="error" showIcon style={{ marginBottom: 16 }} title={t("ម៉ាស៊ីននេះត្រូវបានផ្តាច់ពីបណ្តាញ", "This machine is cut off the network")} description={d.isolate_reason} />}
-      {!d.enforcing && <Alert type="warning" showIcon style={{ marginBottom: 16 }} title={t("Agent នេះមើលប៉ុណ្ណោះ៖ វាមិនបិទ USB វេបសាយ ឬបណ្តាញទេ", "This agent only observes: it does not block USB drives, websites or the network")} />}
+      {phone && <Alert type="info" showIcon style={{ marginBottom: 16 }} title={t("នេះជាទូរសព្ទ៖ វាផ្ញើសំណើ និងទទួលសារប៉ុណ្ណោះ", "This is a phone: it only sends requests and receives messages")} />}
+      {!phone && !d.enforcing && <Alert type="warning" showIcon style={{ marginBottom: 16 }} title={t("Agent នេះមើលប៉ុណ្ណោះ៖ វាមិនបិទ USB វេបសាយ ឬបណ្តាញទេ", "This agent only observes: it does not block USB drives, websites or the network")} />}
       <Tabs items={[
         { key: "health", label: t("សុខភាព", "Health"), children: (
           <>

@@ -71,7 +71,7 @@ def package(p: dict, client) -> tuple[int, str]:
         f, args = folder / p["filename"], p["args"].split()
         client.download(f"/packages/{p['package_id']}", f, p["sha256"])
         cmd = {".msi": ["msiexec", "/i", str(f), "/qn", "/norestart", *args], ".exe": [str(f), *args], ".pkg": ["installer", "-pkg", str(f), "-target", "/"],
-               ".deb": ["apt-get", "install", "-y", str(f)], ".rpm": ["dnf", "install", "-y", str(f)]}[f.suffix.lower()]
+               ".deb": ["apt-get", "install", "-y", str(f)], ".rpm": ["zypper", "--non-interactive", "--no-gpg-checks", "install", str(f)] if not shutil.which("dnf") and shutil.which("zypper") else ["dnf", "install", "-y", str(f)]}[f.suffix.lower()]
         code, out = _exec(cmd, p["timeout"], {"DEBIAN_FRONTEND": "noninteractive"})
         return (0, out + "\nA restart is needed to finish") if f.suffix.lower() == ".msi" and code == 3010 else (code, out)
     finally:
@@ -83,7 +83,7 @@ def _winget() -> str | None:
     found = shutil.which("winget")
     if found:
         return found
-    hits = sorted(Path(os.environ.get("ProgramFiles", "C:/Program Files"), "WindowsApps").glob("Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe/winget.exe"))
+    hits = sorted(Path(os.environ.get("ProgramFiles", "C:/Program Files"), "WindowsApps").glob("Microsoft.DesktopAppInstaller_*__8wekyb3d8bbwe/winget.exe"))
     return str(hits[-1]) if hits else None
 
 
@@ -106,14 +106,33 @@ def app(p: dict) -> tuple[int, str]:
         return _exec([exe, action, "--id", id, "--exact", "--silent", "--disable-interactivity", *agree], t)
     if SYSTEM == "macos":
         return _brew([action, id], t)
-    if shutil.which("apt-get"):
-        if action != "uninstall":
-            _exec(["apt-get", "update"], 600)
-        verb = {"install": ["install"], "upgrade": ["install", "--only-upgrade"], "uninstall": ["remove"]}[action]
-        return _exec(["apt-get", *verb, "-y", id], t, {"DEBIAN_FRONTEND": "noninteractive"})
-    if shutil.which("dnf"):
-        return _exec(["dnf", {"uninstall": "remove"}.get(action, action), "-y", id], t)
-    return 127, "No supported package manager (apt, dnf)"
+    return _linux_packages(action, id, t)
+
+
+# Refresh the package lists, then install, upgrade one, remove, upgrade everything. The first tool found is used.
+LINUX = {
+    "apt-get": (["update"], ["install", "-y"], ["install", "--only-upgrade", "-y"], ["remove", "-y"], ["upgrade", "-y"]),
+    "dnf": (None, ["install", "-y"], ["upgrade", "-y"], ["remove", "-y"], ["upgrade", "-y"]),
+    "zypper": (["--non-interactive", "refresh"], ["--non-interactive", "install"], ["--non-interactive", "update"], ["--non-interactive", "remove"], ["--non-interactive", "update"]),
+    # Arch supports only complete upgrades, so upgrading one program brings the rest along.
+    "pacman": (None, ["-Syu", "--noconfirm", "--needed"], ["-Syu", "--noconfirm", "--needed"], ["-R", "--noconfirm"], ["-Syu", "--noconfirm"]),
+    "apk": (["update"], ["add"], ["add", "--upgrade"], ["del"], ["upgrade"]),
+    "yum": (None, ["install", "-y"], ["update", "-y"], ["remove", "-y"], ["update", "-y"]),
+}
+
+
+def _linux_packages(action: str, id: str | None, timeout: int) -> tuple[int, str]:
+    tool = next((x for x in LINUX if shutil.which(x)), None)
+    if not tool:
+        return 127, f"No supported package manager ({', '.join(LINUX)})"
+    refresh, *verbs = LINUX[tool]
+    env = {"DEBIAN_FRONTEND": "noninteractive"}
+    if refresh and action != "uninstall":
+        code, out = _exec([tool, *refresh], 600, env)
+        if code and action == "all":
+            return code, out
+    verb = dict(zip(("install", "upgrade", "uninstall", "all"), verbs))[action]
+    return _exec([tool, *verb, *([id] if id else [])], timeout, env)
 
 
 def os_update(p: dict) -> tuple[int, str]:
@@ -128,12 +147,7 @@ def os_update(p: dict) -> tuple[int, str]:
         return code or code2, out + "\n" + out2
     if SYSTEM == "macos":
         return _exec(["softwareupdate", "--install", "--all"], p["timeout"])
-    env = {"DEBIAN_FRONTEND": "noninteractive"}
-    if shutil.which("apt-get"):
-        code, out = _exec(["apt-get", "update"], 600)
-        code2, out2 = _exec(["apt-get", "upgrade", "-y"], p["timeout"], env)
-        return code or code2, out + out2
-    return _exec(["dnf", "upgrade", "-y"], p["timeout"])
+    return _linux_packages("all", None, p["timeout"])
 
 
 def _sleep() -> None:

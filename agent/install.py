@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Installs the CrossLab agent. Works on Windows, macOS and Linux; needs Python 3.10 or newer.
+"""Installs the CrossLab agent. Works on Windows, macOS and Linux; needs Python 3.9 or newer.
 
   sudo python3 install.py --server https://192.168.1.10:8443 --token XXXX --ca YYYY
 
@@ -24,8 +24,8 @@ def main():
     p.add_argument("--no-service", action="store_true", help="only set up the files; start it yourself with: python -m crosslab_agent watchdog")
     p.add_argument("--home", type=Path, help="install folder (default: the system location)")
     a = p.parse_args()
-    if sys.version_info < (3, 10):
-        sys.exit("Python 3.10 or newer is needed")
+    if sys.version_info < (3, 9):
+        sys.exit("Python 3.9 or newer is needed")
 
     sys.path.insert(0, str(HERE))
     if a.home:

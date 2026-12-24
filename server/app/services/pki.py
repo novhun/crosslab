@@ -1,4 +1,6 @@
 """A private CA: it signs the server certificate and one client certificate per device (mTLS)."""
+import base64
+import hashlib
 import ipaddress
 import socket
 from datetime import datetime, timedelta, timezone
@@ -87,6 +89,13 @@ def server_cert() -> tuple[str, str]:
     write_private(key_path, _pem(key))
     crt_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
     return str(crt_path), str(key_path)
+
+
+def server_pin() -> str:
+    """For curl --pinnedpubkey: the installer talks to this server's key and no other."""
+    cert = x509.load_pem_x509_certificate(open(server_cert()[0], "rb").read())
+    spki = cert.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    return "sha256//" + base64.b64encode(hashlib.sha256(spki).digest()).decode()
 
 
 def sign_device(csr_pem: str, device_id: str) -> tuple[str, str]:

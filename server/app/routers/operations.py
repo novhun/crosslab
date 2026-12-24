@@ -198,6 +198,8 @@ def run_job(body: JobIn, request: Request, user: User = Depends(operator), db: S
         q = q.where(Device.department_id == body.department_id)
     elif not body.all_devices:
         raise HTTPException(422, "Pick at least one machine")
+    if body.kind != "message":
+        q = q.where(Device.kind == "agent")
     targets = list(db.scalars(q))
     if not targets:
         raise HTTPException(422, "No machine matches")
@@ -438,9 +440,9 @@ def test_channel(channel: str, request: Request, user: User = Depends(admin), db
 
 @router.get("/system")
 def system(_: User = Depends(admin), db: Session = Depends(get_db)):
-    return {"version": version(), "agent_version": updates.agent_version(), "agent_url": config.agent_url, "mtls": config.require_mtls,
+    return {"version": version(), "agent_version": updates.agent_version(), "agent_url": config.agent_url, "mtls": config.require_mtls, "mobile_url": config.mobile_link if config.mobile_port else None,
             "database": {"engine": engine.dialect.name, **db_status(engine)}, "update": updates.last_status(db),
-            "agents_outdated": sum(1 for v in db.scalars(select(Device.agent_version).where(Device.revoked.is_(False))) if v != updates.agent_version())}
+            "agents_outdated": sum(1 for v in db.scalars(select(Device.agent_version).where(Device.revoked.is_(False), Device.kind == "agent")) if v != updates.agent_version())}
 
 
 @router.post("/system/check-update")

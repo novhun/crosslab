@@ -37,10 +37,8 @@ def os_version() -> str:
         return platform.mac_ver()[0]
     if SYSTEM == "windows":
         return f"{platform.release()} ({platform.version()})"
-    try:
-        return platform.freedesktop_os_release().get("PRETTY_NAME", platform.release())
-    except OSError:
-        return platform.release()
+    m = re.search(r'^PRETTY_NAME="?(.*?)"?$', _read("/etc/os-release") or "", re.M)
+    return m[1] if m else platform.release()
 
 
 # ---------- hardware ----------
@@ -178,6 +176,11 @@ def _linux_sw() -> list[dict]:
     rows = [line.split("\t")[1:] for line in text.splitlines() if line.startswith("installed\t")]
     if not rows:
         rows = [line.split("\t") for line in _try(["rpm", "-qa", "--qf", "%{NAME}\t%{VERSION}\t%{VENDOR}\n"]).splitlines()]
+    if not rows:
+        rows = [[*line.split(" ", 1), "Arch"] for line in _try(["pacman", "-Q"]).splitlines() if " " in line]
+    if not rows:  # apk: name-1.2.3-r0
+        rows = [[m[1], m[2], "Alpine"] for m in re.finditer(r"^(.+)-(\d[^-]*-r\d+)$", _try(["apk", "info", "-v"]), re.M)]
+    rows += [["%s (Snap)" % p[0], p[1], p[4]] for p in (line.split() for line in _try(["snap", "list"]).splitlines()[1:]) if len(p) >= 5]
     rows += [[*line.split("\t"), "Flathub"] for line in _try(["flatpak", "list", "--app", "--columns=name,version"]).splitlines()]
     return [{"name": r[0], "version": r[1], "publisher": r[2]} for r in rows if len(r) >= 3]
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +12,8 @@ from .store import DATA, HOME, PUBLIC, SYSTEM, run
 
 LABEL = "org.crosslab.agent"
 UNIT = Path("/etc/systemd/system/crosslab-agent.service")
+OPENRC = Path("/etc/init.d/crosslab-agent")
+CRON = Path("/etc/cron.d/crosslab-agent")
 AUTOSTART = Path("/etc/xdg/autostart/crosslab-session.desktop")
 DAEMON = Path(f"/Library/LaunchDaemons/{LABEL}.plist")
 SESSION_AGENT = Path(f"/Library/LaunchAgents/{LABEL}.session.plist")
@@ -46,17 +49,38 @@ def protect() -> None:
         os.chmod(PUBLIC, 0o755)
 
 
-def install() -> None:
-    env = {"PYTHONPATH": str(HOME / "app"), "CROSSLAB_AGENT_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1"}
-    if SYSTEM == "linux":
+def _linux_service(env: dict) -> None:
+    if Path("/run/systemd/system").exists():
         UNIT.write_text("[Unit]\nDescription=CrossLab agent watchdog\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\n"
                         + "".join(f'Environment="{k}={v}"\n' for k, v in env.items())
                         # KillMode=process: killing the watchdog must not take the agent down with it.
                         + f'ExecStart="{sys.executable}" -m crosslab_agent watchdog\nRestart=always\nRestartSec=2\nKillMode=process\n\n[Install]\nWantedBy=multi-user.target\n')
-        AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
-        AUTOSTART.write_text(f'[Desktop Entry]\nType=Application\nName=CrossLab\nExec=env PYTHONPATH="{HOME}/app" CROSSLAB_AGENT_HOME="{HOME}" "{sys.executable}" -m crosslab_agent session\nX-GNOME-Autostart-enabled=true\n')
         _check(run(["systemctl", "daemon-reload"]))
         _check(run(["systemctl", "enable", "--now", "crosslab-agent"]))
+    elif shutil.which("rc-update"):  # Alpine, Gentoo
+        OPENRC.write_text("#!/sbin/openrc-run\ndescription='CrossLab agent watchdog'\nsupervisor=supervise-daemon\nrespawn_delay=2\nrespawn_max=0\n"
+                          + "".join(f"export {k}='{v}'\n" for k, v in env.items())
+                          + f"command='{sys.executable}'\ncommand_args='-m crosslab_agent watchdog'\ndirectory='{HOME}'\ndepend() {{ need localmount; after net firewall; }}\n")
+        OPENRC.chmod(0o755)
+        _check(run(["rc-update", "add", "crosslab-agent", "default"]))
+        _check(run(["rc-service", "crosslab-agent", "restart"]))
+    else:
+        # No service manager we know: cron starts it at boot and looks after it; a second watchdog ends by itself.
+        line = " ".join(f"{k}='{v}'" for k, v in env.items()) + f" '{sys.executable}' -m crosslab_agent watchdog >/dev/null 2>&1"
+        if CRON.parent.exists():
+            CRON.write_text(f"@reboot root {line}\n* * * * * root {line}\n")
+        else:
+            print("No service manager was found: the agent runs now, but does not start by itself after a reboot", file=sys.stderr)
+        from .watchdog import spawn
+        spawn("watchdog")
+
+
+def install() -> None:
+    env = {"PYTHONPATH": str(HOME / "app"), "CROSSLAB_AGENT_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1"}
+    if SYSTEM == "linux":
+        _linux_service(env)
+        AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
+        AUTOSTART.write_text(f'[Desktop Entry]\nType=Application\nName=CrossLab\nExec=env PYTHONPATH="{HOME}/app" CROSSLAB_AGENT_HOME="{HOME}" "{sys.executable}" -m crosslab_agent session\nX-GNOME-Autostart-enabled=true\n')
     elif SYSTEM == "macos":
         base = {"EnvironmentVariables": env, "RunAtLoad": True, "KeepAlive": True}
         DAEMON.write_bytes(plistlib.dumps({**base, "Label": LABEL, "ProgramArguments": [sys.executable, "-m", "crosslab_agent", "watchdog"], "AbandonProcessGroup": True}))
@@ -81,10 +105,16 @@ def install() -> None:
 def uninstall() -> None:
     from . import network
     if SYSTEM == "linux":
-        run(["systemctl", "disable", "--now", "crosslab-agent"])
-        UNIT.unlink(missing_ok=True)
+        if UNIT.exists():
+            run(["systemctl", "disable", "--now", "crosslab-agent"])
+            UNIT.unlink()
+            run(["systemctl", "daemon-reload"])
+        if OPENRC.exists():
+            run(["rc-service", "crosslab-agent", "stop"])
+            run(["rc-update", "del", "crosslab-agent", "default"])
+            OPENRC.unlink()
+        CRON.unlink(missing_ok=True)
         AUTOSTART.unlink(missing_ok=True)
-        run(["systemctl", "daemon-reload"])
     elif SYSTEM == "macos":
         uid = os.stat("/dev/console").st_uid
         run(["launchctl", "bootout", f"gui/{uid}/{LABEL}.session"])

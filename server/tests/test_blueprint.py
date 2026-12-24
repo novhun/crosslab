@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -408,3 +409,67 @@ def test_console_in_the_dashboard(admin, enroll, db):
     assert pc.get("/agent/v1/commands").json()[0]["type"] == "lock"
     assert db.scalar(select(AuditLog).where(AuditLog.action == "bot.lock")).actor == "boss"
     assert login_as(admin, "viewer").post("/api/console", json={"text": "/lock PC-1"}).status_code == 403
+
+
+# ---------- installers ----------
+def test_setup_scripts_are_complete_and_verifiable(admin):
+    from app.main import agent_app
+    from app.services import updates
+    c = TestClient(agent_app)
+    made = admin.post("/api/enrollment-tokens", json={}).json()
+    sh, ps, z = (c.get(f"/agent/v1/{n}") for n in ("setup.sh", "setup.ps1", "installer.zip"))
+    for s in (sh, ps):
+        assert s.status_code == 200 and "@@" not in s.text and made["token"] not in s.text
+        assert hashlib.sha256(z.content).hexdigest() in s.text and made["ca_fingerprint"] in s.text
+    assert hashlib.sha256(ps.content).hexdigest().upper() in made["commands"]["windows"]
+    assert "sha256//" in made["commands"]["unix"] and made["commands"]["mobile"] == ""
+    assert b"install.py" in z.content and b"test_agent" not in z.content
+
+
+# ---------- phones ----------
+@pytest.fixture
+def join(admin):
+    from app.main import mobile_app
+
+    def make(**k):
+        token = admin.post("/api/enrollment-tokens", json={}).json()["token"]
+        c = TestClient(mobile_app, base_url="https://phone.test", headers={"X-CrossLab": "1"})
+        r = c.post("/m/join", json={"token": token, "name": "Pixel", "user": "សុខា", "os": "Android", "os_version": "16", **k})
+        assert r.status_code == 200, r.text
+        return c
+    return make
+
+
+def test_phone_asks_for_help_and_gets_messages(admin, join, db):
+    p = join()
+    assert "Secure" in str(p.cookies.jar) or next(iter(p.cookies.jar)).secure
+    d = db.scalar(select(Device))
+    assert p.post("/m/tickets", json={"title": "Wi-Fi មិនដើរ", "reporter": "someone else", "image": JPEG}).status_code == 200
+    assert admin.get("/api/tickets").json()[0]["reporter"] == "សុខា"
+    admin.post("/api/jobs", json={"kind": "message", "text": "ប្រជុំ", "device_ids": [d.id]})
+    beat = lambda **k: p.post("/m/sync", json={"battery": 55, **k}).json()
+    (m,) = beat()["messages"]
+    assert m["text"] == "ប្រជុំ" and len(beat()["messages"]) == 1  # stays until it was read
+    out = beat(seen=[m["id"]])
+    assert out["messages"] == [] and out["tickets"][0]["status"] == "open"
+    db.expire_all()
+    assert db.scalar(select(Command)).status == "success" and db.get(Device, d.id).metrics == {"battery_pct": 55}
+
+
+def test_phone_cannot_be_an_agent_or_be_controlled(admin, enroll, join, db):
+    from app.main import agent_app, mobile_app
+    pc, p = enroll("PC-1"), join()
+    d = db.scalar(select(Device).where(Device.kind == "mobile"))
+    key = p.cookies["crosslab_device"].strip('"').split(".")[1]
+    assert TestClient(agent_app).get("/agent/v1/policy", headers={"X-Device-Id": d.id, "Authorization": f"Bearer {key}"}).status_code == 401
+    assert admin.post("/api/jobs", json={"kind": "lock", "device_ids": [d.id]}).status_code == 422
+    assert admin.post("/api/jobs", json={"kind": "lock", "all_devices": True}).json()["count"] == 1
+    assert admin.post(f"/api/devices/{d.id}/isolate", json={"reason": "test"}).status_code == 409
+    assert "phone" in bot.handle(db, "/lock Pixel", "t")
+    no_header = TestClient(mobile_app, base_url="https://phone.test", cookies=dict(p.cookies))
+    assert no_header.post("/m/sync", json={}).status_code == 403
+    assert TestClient(mobile_app).get("/m/../app.js").status_code in (200, 404) and TestClient(mobile_app).get("/routers").status_code == 404
+    pc_key = {"crosslab_device": f"{pc.id}.{pc.headers['authorization'][7:]}"}
+    assert TestClient(mobile_app, base_url="https://phone.test", cookies=pc_key, headers={"X-CrossLab": "1"}).post("/m/sync", json={}).status_code == 401
+    admin.post(f"/api/devices/{d.id}/revoke")
+    assert p.post("/m/sync", json={}).status_code == 401

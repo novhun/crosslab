@@ -414,3 +414,15 @@ def test_scheduled_screenshot_only_while_someone_works(monkeypatch):
     clock[0] += 9999
     a._periodic_screenshot()
     assert len(a.local.outbox) == 1
+
+
+# ---------- Linux distributions ----------
+@pytest.mark.parametrize("tool, want", [("apt-get", ["apt-get", "install", "-y", "htop"]), ("dnf", ["dnf", "install", "-y", "htop"]), ("zypper", ["zypper", "--non-interactive", "install", "htop"]),
+                                        ("pacman", ["pacman", "-Syu", "--noconfirm", "--needed", "htop"]), ("apk", ["apk", "add", "htop"])])
+def test_package_manager_of_each_distribution(monkeypatch, tool, want):
+    ran = []
+    monkeypatch.setattr(commands.shutil, "which", lambda x: x if x == tool else None)
+    monkeypatch.setattr(commands, "_exec", lambda cmd, timeout, env=None: ran.append(cmd) or (0, ""))
+    assert commands._linux_packages("install", "htop", 60)[0] == 0 and ran[-1] == want
+    commands._linux_packages("all", None, 60)
+    assert None not in ran[-1] and ran[-1][0] == tool

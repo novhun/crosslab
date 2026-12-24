@@ -17,6 +17,12 @@ class Config(BaseSettings):
     agent_host: str = "0.0.0.0"
     agent_port: int = 8443
     public_host: str = ""
+    # The page for phones and Chromebooks. 0 = off. Browsers only accept it without a warning when it has a certificate
+    # they trust, so set the two files (for example from Let's Encrypt or the company's own CA).
+    mobile_port: int = 0
+    mobile_cert: str = ""
+    mobile_key: str = ""
+    mobile_url: str = ""
     require_mtls: bool = True
     background_jobs: bool = True
 
@@ -35,6 +41,10 @@ class Config(BaseSettings):
     @property
     def agent_url(self) -> str:
         return f"https://{self.public_host or lan_ip()}:{self.agent_port}"
+
+    @property
+    def mobile_link(self) -> str:
+        return self.mobile_url.rstrip("/") or f"https://{self.public_host or lan_ip()}:{self.mobile_port}"
 
     def path(self, *parts: str) -> Path:
         p = self.data_dir.joinpath(*parts)

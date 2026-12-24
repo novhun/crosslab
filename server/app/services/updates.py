@@ -96,6 +96,35 @@ def agent_update() -> tuple[bytes, str]:
     return data, hashlib.sha256(data).hexdigest()
 
 
+@lru_cache(1)
 def agent_installer() -> bytes:
-    skip = {"__pycache__", ".venv", "tests"}
+    skip = {"__pycache__", ".pytest_cache", ".venv", "tests"}
     return _zip((f"crosslab-agent/{p.relative_to(AGENT_DIR)}", p) for p in sorted(AGENT_DIR.rglob("*")) if p.is_file() and not skip & set(p.parts))
+
+
+def setup_script(name: str) -> bytes:
+    """setup.sh or setup.ps1 with this server's address and checksums filled in."""
+    from ..config import config
+    from . import pki
+    text = (ROOT_DIR / "server" / "app" / "setup" / name).read_text()
+    values = {"SERVER": config.agent_url, "CA": pki.ca_fingerprint(), "PIN": pki.server_pin(), "ZIP_SHA256": hashlib.sha256(agent_installer()).hexdigest()}
+    for k, v in values.items():
+        text = text.replace(f"@@{k}@@", v)
+    # Windows PowerShell reads Unix line endings fine; the file is plain ASCII, so it needs no byte order mark.
+    return text.encode("ascii")
+
+
+def setup_commands(token: str) -> dict[str, str]:
+    """What to paste on a new machine. Each line proves the script is this server's before running it as administrator:
+    by the server's public key on macOS and Linux, by the script's checksum on Windows."""
+    from ..config import config
+    from . import pki
+    url, pin = f"{config.agent_url}/agent/v1", pki.server_pin()
+    ps_hash = hashlib.sha256(setup_script("setup.ps1")).hexdigest().upper()
+    return {
+        "unix": f"curl -fsSk --pinnedpubkey '{pin}' {url}/setup.sh | sudo sh -s -- --token {token}",
+        "unix_wget": f"wget -qO- --no-check-certificate --pinnedpubkey='{pin}' {url}/setup.sh | sudo sh -s -- --token {token}",
+        "windows": (f"$f=\"$env:TEMP\\crosslab-setup.ps1\"; curl.exe -fsSk {url}/setup.ps1 -o $f; if ((Get-FileHash $f).Hash -eq '{ps_hash}') "
+                    f"{{ powershell -NoProfile -ExecutionPolicy Bypass -File $f -Token {token} }} else {{ 'This is not your CrossLab server. Nothing was run.' }}"),
+        "mobile": f"{config.mobile_link}/#join={token}" if config.mobile_port else "",
+    }

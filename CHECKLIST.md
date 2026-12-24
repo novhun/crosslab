@@ -1,8 +1,8 @@
-# CrossLab 1.1.0 – Checklist
+# CrossLab 1.2.0 – Checklist
 
 - ✅ មាន និងមានតេស្ត
 - 🟡 មាន ប៉ុន្តែមិនទាន់សាកលើឧបករណ៍ពិត
-- 🆕 បន្ថែមក្នុង 1.1.0
+- 🆕 បន្ថែមក្នុង 1.1.0 និង 1.2.0
 
 **Windows ទាំងមូលមិនទាន់សាកលើម៉ាស៊ីនពិត** ដូច្នេះមុខងារ agent លើ Windows ទាំងអស់គួរចាត់ទុកជា 🟡។
 
@@ -82,3 +82,12 @@
 | Automated Reports | ✅ 🆕 | PDF និង Excel។ ការផ្ញើ Email ពិត 🟡 |
 | ChatOps | 🟡 🆕 | បន្ថែម `/lock` `/restart` `/message` `/hosts` `/scan` |
 | IT Ticketing | ✅ | ពី System Tray |
+
+## ៩. Client តាម OS
+
+| OS | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| Linux | ✅ / 🟡 🆕 | ដំឡើងមួយបន្ទាត់ជោគជ័យលើ Ubuntu 24.04, Debian 12 និង 13 (container)។ Agent ដំណើរការលើ Alpine និង Rocky 9។ Fedora, openSUSE និង Arch មិនទាន់បញ្ជាក់ ក៏ដូចជាការចាប់ផ្តើមជា service តាម OpenRC |
+| macOS | 🟡 🆕 | Agent ដំណើរការក្នុងរបៀបមើលប៉ុណ្ណោះ។ ការដំឡើងមួយបន្ទាត់មិនទាន់សាកពេញ |
+| Windows | 🟡 🆕 | Script ដំឡើងមិនទាន់សាកលើ Windows ពិត |
+| Android, iOS, ChromeOS | 🟡 🆕 | ទំព័រ web សាកក្នុង browser ដែលធ្វើត្រាប់ទូរសព្ទ។ មិនទាន់សាកលើទូរសព្ទពិត |

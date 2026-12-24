@@ -64,6 +64,12 @@ def device_metrics(hours: int = 24, d: Device = Depends(get_device), _: User = D
     return out
 
 
+def agent_only(d: Device = Depends(get_device)) -> Device:
+    if d.kind != "agent":
+        raise HTTPException(409, "This is a phone without the agent. It can only receive messages; block it on the router under Network.")
+    return d
+
+
 class DeviceIn(BaseModel):
     label: str = Field("", max_length=120)
     location: str = Field("", max_length=120)
@@ -94,7 +100,7 @@ class ReasonIn(BaseModel):
 
 
 @router.post("/devices/{id}/isolate")
-def isolate(body: ReasonIn, request: Request, d: Device = Depends(get_device), user: User = Depends(operator), db: Session = Depends(get_db)):
+def isolate(body: ReasonIn, request: Request, d: Device = Depends(agent_only), user: User = Depends(operator), db: Session = Depends(get_db)):
     set_isolated(db, d, True, f"{user.username}: {body.reason}")
     audit.log(db, user.username, "device.isolate", d.name, {"reason": body.reason}, client_ip(request))
     db.commit()
@@ -110,7 +116,7 @@ def release(request: Request, d: Device = Depends(get_device), user: User = Depe
 
 
 @router.post("/devices/{id}/screenshot")
-def screenshot(body: ReasonIn, request: Request, d: Device = Depends(get_device), user: User = Depends(operator), db: Session = Depends(get_db)):
+def screenshot(body: ReasonIn, request: Request, d: Device = Depends(agent_only), user: User = Depends(operator), db: Session = Depends(get_db)):
     """A reason is mandatory and the person at the machine is told."""
     c = queue(db, d, "screenshot", {"reason": body.reason, "by": user.username}, user.username)
     audit.log(db, user.username, "screenshot.request", d.name, {"reason": body.reason}, client_ip(request))
@@ -174,7 +180,7 @@ def add_token(body: TokenIn, request: Request, user: User = Depends(admin), db: 
     audit.log(db, user.username, "enrollment.create", body.label, {"max_uses": body.max_uses, "hours": body.hours}, client_ip(request))
     db.commit()
     return {"token": token, "server": config.agent_url, "ca_fingerprint": pki.ca_fingerprint(),
-            "args": f"--server {config.agent_url} --token {token} --ca {pki.ca_fingerprint()}"}
+            "args": f"--server {config.agent_url} --token {token} --ca {pki.ca_fingerprint()}", "commands": updates.setup_commands(token)}
 
 
 @router.delete("/enrollment-tokens/{id}")

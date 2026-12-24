@@ -75,6 +75,8 @@ class Department(Base):
 class Device(Base):
     __tablename__ = "devices"
     id: Mapped[str] = col(String(32), primary_key=True, default=uid)
+    # agent: the installed program. mobile: a phone's browser, which can only send requests and show messages.
+    kind: Mapped[str] = col(String(10), default="agent", server_default="agent")
     hostname: Mapped[str] = col(String(255), index=True)
     label: Mapped[str] = col(String(120), default="")
     location: Mapped[str] = col(String(120), default="")

@@ -12,7 +12,7 @@ from .config import ROOT_DIR, config, version
 async def serve():
     import uvicorn
 
-    from .main import agent_app, app
+    from .main import agent_app, app, mobile_app
     from .services import pki
     from .tls import CertProtocol
 
@@ -26,7 +26,10 @@ async def serve():
         uvicorn.Server(uvicorn.Config(agent_app, host=config.agent_host, port=config.agent_port, **common, lifespan="off",
                                       http=CertProtocol, ssl_ca_certs=str(config.path("pki", "ca.crt")), ssl_cert_reqs=ssl.CERT_OPTIONAL, **tls)),
     ]
-    print(f"CrossLab {version()}\n  Dashboard  {'https' if config.admin_tls else 'http'}://{config.admin_host}:{config.admin_port}\n  Agents     {config.agent_url}", flush=True)
+    if config.mobile_port:
+        own = {"ssl_certfile": config.mobile_cert, "ssl_keyfile": config.mobile_key} if config.mobile_cert else tls
+        servers.append(uvicorn.Server(uvicorn.Config(mobile_app, host=config.agent_host, port=config.mobile_port, **common, lifespan="off", **own)))
+    print(f"CrossLab {version()}\n  Dashboard  {'https' if config.admin_tls else 'http'}://{config.admin_host}:{config.admin_port}\n  Agents     {config.agent_url}" + (f"\n  Phones     {config.mobile_link}" if config.mobile_port else ""), flush=True)
     tasks = [asyncio.create_task(s.serve()) for s in servers]
     await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     # uvicorn handles Ctrl+C per server, so when one stops the other must follow.
