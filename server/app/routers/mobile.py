@@ -20,7 +20,7 @@ from .agent import TicketIn, add_ticket, use_token
 router = APIRouter()
 PAGE = Path(__file__).resolve().parent.parent / "mobile"
 COOKIE = "crosslab_device"
-FILES = {"app.js": "text/javascript", "app.css": "text/css", "icon.svg": "image/svg+xml", "manifest.webmanifest": "application/manifest+json"}
+FILES = {"app.js": "text/javascript", "app.css": "text/css", "logo.png": "image/png", "icon-192.png": "image/png", "icon-512.png": "image/png", "manifest.webmanifest": "application/manifest+json"}
 
 
 async def guard(request: Request, call_next):

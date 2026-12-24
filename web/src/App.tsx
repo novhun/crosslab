@@ -4,6 +4,8 @@ import { Badge as Count, Button, Dropdown, Grid as AntGrid, Layout, Menu, Result
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, useGet, type Row } from "./lib";
+import logo from "./images/logo.png";
+import logoLarge from "./images/logo-large.png";
 import Account from "./pages/Account";
 import Alerts from "./pages/Alerts";
 import Audit from "./pages/Audit";
@@ -46,9 +48,7 @@ class PageError extends Component<{ at: string; children: ReactNode }, { at?: st
 // three.js is large, so it only loads with this page.
 const Lab = lazy(() => import("./pages/Lab"));
 
-export const Logo = ({ size = 30 }) => (
-  <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden><rect x="4" y="4" width="56" height="56" rx="14" fill="#1677ff" /><path d="M18 33l10 10 18-21" stroke="#fff" strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-);
+export const Logo = ({ size = 38 }) => <img src={size > 48 ? logoLarge : logo} width={size} height={size} alt="" />;
 
 // Which queries a nudge from the server makes stale.
 const TOPICS: Record<string, string[]> = {

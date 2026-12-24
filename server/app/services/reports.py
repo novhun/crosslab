@@ -20,6 +20,7 @@ from .commands import is_online
 
 log = logging.getLogger("crosslab.reports")
 FONTS = Path(__file__).resolve().parent.parent / "fonts"
+LOGO = FONTS.parent / "images" / "logo-report.png"
 MIME = {"pdf": "application/pdf", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
 
 
@@ -97,6 +98,7 @@ def pdf(d: dict) -> bytes:
     p.set_auto_page_break(True, 16)
     p.set_title(f"{d['title']} {d['period']}")
     p.add_page()
+    p.image(LOGO, x=p.w - p.r_margin - 24, y=9, w=24)
     p.set_font("latin", "B", 18)
     p.cell(0, 11, d["title"], new_x="LMARGIN", new_y="NEXT")
     p.set_font("latin", "", 11)

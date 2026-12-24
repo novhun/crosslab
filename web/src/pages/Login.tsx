@@ -32,7 +32,7 @@ export default function Login({ setup }: { setup: boolean }) {
       <div className="login-lang"><LanguagePicker /></div>
       <Card>
         <div style={{ textAlign: "center", marginBottom: 20 }}>
-          <Logo size={52} />
+          <Logo size={150} />
           <h1 style={{ fontSize: 22, margin: "8px 0 0" }}>{setup ? t("create_the_admin_account") : "CrossLab"}</h1>
         </div>
         {error && <Alert type="error" title={error} showIcon style={{ marginBottom: 16 }} />}

@@ -21,6 +21,7 @@ from pathlib import Path
 import httpx
 
 from . import VERSION, texts
+from .logo import PNG
 from .store import SESSION, SYSTEM, read_json, run
 
 TITLE = "CrossLab"
@@ -271,11 +272,8 @@ class Session:
         threading.Thread(target=self.loop, daemon=True).start()
         try:
             import pystray
-            from PIL import Image, ImageDraw
-            img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            d.rounded_rectangle((4, 4, 60, 60), 14, fill="#1677ff")
-            d.line([(18, 33), (28, 43), (46, 22)], fill="white", width=7, joint="curve")
+            from PIL import Image
+            img = Image.open(io.BytesIO(base64.b64decode(PNG)))
             self.icon = pystray.Icon("crosslab", img, TITLE, pystray.Menu(
                 pystray.MenuItem(lambda _: texts.say(self.texts, "menu_support"), self.support, default=True),
                 pystray.MenuItem(lambda _: texts.say(self.texts, "menu_about"), self.about),

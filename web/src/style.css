@@ -25,7 +25,7 @@ pre.output { background: #14171c; color: #e6e9ee; padding: 12px; border-radius: 
 .login { min-height: 100vh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
 .login .ant-card { width: 100%; max-width: 400px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; height: 64px; padding: 0 20px; white-space: nowrap; overflow: hidden; }
-.brand svg { flex: none; }
+.brand img { flex: none; }
 .recharts-surface:focus, .recharts-wrapper *:focus { outline: none; }
 .lab { position: relative; height: calc(100vh - 150px); min-height: 480px; border-radius: 12px; overflow: hidden; background: var(--surface); color: var(--ink); }
 .lab.full { position: fixed; inset: 0; z-index: 900; height: 100vh; border-radius: 0; }
