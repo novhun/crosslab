@@ -134,7 +134,7 @@ function Shell({ user, version, dark, toggleTheme }: { user: Row; version: strin
   ];
   return (
     <Layout style={{ minHeight: "100vh" }}>
-      <Layout.Sider width={250} theme={dark ? "dark" : "light"} collapsible collapsed={small} trigger={wide ? undefined : null} onCollapse={setFolded} style={{ position: "sticky", top: 0, height: "100vh", overflow: "auto" }}>
+      <Layout.Sider width={250} theme={dark ? "dark" : "light"} collapsible collapsed={small} trigger={wide ? undefined : null} onCollapse={setFolded} className="sider" style={{ position: "sticky", top: 0, height: "100vh", overflow: "hidden" }}>
         <div className="brand"><Logo />{!small && "CrossLab"}</div>
         <Menu className="side" mode="inline" theme={dark ? "dark" : "light"} selectedKeys={[at]} items={menu} onClick={(e) => go(e.key)} style={{ background: "transparent", borderInlineEnd: 0 }} />
       </Layout.Sider>

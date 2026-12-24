@@ -56,3 +56,7 @@ pre.output { background: #14171c; color: #e6e9ee; padding: 12px; border-radius: 
 .side.ant-menu-inline .ant-menu-item { height: 33px; line-height: 33px; margin-block: 1px; }
 .login { position: relative; }
 .login-lang { position: absolute; top: 12px; right: 12px; }
+/* Only the menu scrolls. If the whole sidebar did, its last items would end up under the fold button, which is fixed at the bottom. */
+.sider .ant-layout-sider-children { display: flex; flex-direction: column; min-height: 0; }
+.sider .brand { flex: none; box-sizing: border-box; }
+.sider .side { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding-bottom: 8px; scrollbar-width: thin; }
