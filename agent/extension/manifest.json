@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "CrossLab",
+  "version": "1.1.0",
+  "description": "Reports the active website and files uploaded to personal cloud services to this computer's CrossLab agent, and blocks websites by department rules.",
+  "permissions": ["tabs", "alarms", "declarativeNetRequest"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://drive.google.com/*", "https://mail.google.com/*", "https://web.telegram.org/*", "https://www.dropbox.com/*", "https://onedrive.live.com/*", "https://*.sharepoint.com/*", "https://mega.nz/*", "https://wetransfer.com/*", "https://*.mediafire.com/*", "https://web.whatsapp.com/*", "https://www.messenger.com/*", "https://www.facebook.com/*", "https://discord.com/*"],
+      "js": ["uploads.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

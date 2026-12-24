@@ -1,0 +1,299 @@
+"""The part people see: a tray icon in their own desktop session. It reports which program is in front and
+how long the mouse and keyboard were idle, takes screenshots when an admin asks or has scheduled them (and says
+so on screen), and opens the support form. Window titles and the clipboard check start switched off, and the
+person is told when an admin switches them on. It never records keys, and clipboard text never leaves this process."""
+from __future__ import annotations
+
+import base64
+import getpass
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from pathlib import Path
+
+import httpx
+
+from . import VERSION
+from .store import SESSION, SYSTEM, read_json, run
+
+TITLE = "CrossLab"
+
+
+def foreground_app() -> str:
+    try:
+        if SYSTEM == "windows":
+            import ctypes
+            import psutil
+            pid = ctypes.c_ulong()
+            ctypes.windll.user32.GetWindowThreadProcessId(ctypes.windll.user32.GetForegroundWindow(), ctypes.byref(pid))
+            return psutil.Process(pid.value).name() if pid.value else ""
+        if SYSTEM == "macos":
+            asn = run(["lsappinfo", "front"], 5).stdout.strip()
+            m = re.match(r'\s*"(.+?)" ASN:', run(["lsappinfo", "info", asn], 5).stdout)
+            return m[1] if m else ""
+        import psutil
+        pid = run(["xdotool", "getactivewindow", "getwindowpid"], 5).stdout.strip()
+        return psutil.Process(int(pid)).name() if pid.isdigit() else ""
+    except Exception:
+        return ""
+
+
+def window_title() -> str:
+    try:
+        if SYSTEM == "windows":
+            import ctypes
+            buf = ctypes.create_unicode_buffer(256)
+            ctypes.windll.user32.GetWindowTextW(ctypes.windll.user32.GetForegroundWindow(), buf, 256)
+            return buf.value
+        if SYSTEM == "macos":  # empty until the person allows it under Privacy > Accessibility
+            return run(["osascript", "-e", 'tell application "System Events" to get name of front window of (first process whose frontmost is true)'], 5).stdout.strip()[:255]
+        return run(["xdotool", "getactivewindow", "getwindowname"], 5).stdout.strip()[:255]
+    except Exception:
+        return ""
+
+
+# ---------- clipboard ----------
+def _windows_clipboard() -> str:
+    import ctypes
+    from ctypes import wintypes
+    u, k = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    u.GetClipboardData.restype = k.GlobalLock.restype = ctypes.c_void_p
+    k.GlobalLock.argtypes = k.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    u.OpenClipboard.argtypes = [wintypes.HWND]
+    if not u.OpenClipboard(None):
+        return ""  # another program is using it; the next round will do
+    try:
+        h = u.GetClipboardData(13)  # CF_UNICODETEXT
+        p = k.GlobalLock(h) if h else None
+        if not p:
+            return ""
+        try:
+            return ctypes.wstring_at(p)
+        finally:
+            k.GlobalUnlock(h)
+    finally:
+        u.CloseClipboard()
+
+
+def clipboard_text() -> str:
+    try:
+        if SYSTEM == "windows":
+            return _windows_clipboard()
+        if SYSTEM == "macos":
+            return run(["pbpaste"], 5).stdout
+        return run(["wl-paste", "-n"] if os.environ.get("WAYLAND_DISPLAY") else ["xclip", "-o", "-selection", "clipboard"], 5).stdout
+    except Exception:
+        return ""
+
+
+def _luhn(digits: str) -> bool:
+    total = 0
+    for i, c in enumerate(reversed(digits)):
+        n = int(c) * (2 if i % 2 else 1)
+        total += n - 9 if n > 9 else n
+    return total % 10 == 0 and len(set(digits)) > 1
+
+
+def sensitive(text: str, words: list[str]) -> list[str]:
+    """Names of what was found, never the text itself."""
+    text = text[:200_000]
+    out = []
+    if any(_luhn(re.sub(r"\D", "", m)) for m in re.findall(r"(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d-])", text)):
+        out.append("Card number")
+    if re.search(r"-----BEGIN [A-Z ]*PRIVATE KEY-----", text):
+        out.append("Private key")
+    low = text.lower()
+    return out + [w for w in words if w.lower() in low]
+
+
+def idle_seconds() -> float:
+    try:
+        if SYSTEM == "windows":
+            import ctypes
+
+            class Info(ctypes.Structure):
+                _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+            i = Info(ctypes.sizeof(Info))
+            ctypes.windll.user32.GetLastInputInfo(ctypes.byref(i))
+            return ((ctypes.windll.kernel32.GetTickCount() - i.dwTime) & 0xFFFFFFFF) / 1000
+        if SYSTEM == "macos":
+            m = re.search(r'"HIDIdleTime" = (\d+)', run(["ioreg", "-r", "-c", "IOHIDSystem", "-d", "1"], 5).stdout)
+            return int(m[1]) / 1e9 if m else 0
+        out = run(["xprintidle"], 5).stdout.strip()
+        return int(out) / 1000 if out.isdigit() else 0
+    except Exception:
+        return 0
+
+
+def capture() -> str:
+    from PIL import ImageGrab
+    img = ImageGrab.grab(all_screens=True) if SYSTEM == "windows" else ImageGrab.grab()
+    img = img.convert("RGB")
+    img.thumbnail((2560, 2560))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=75)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def notify(text: str, icon=None, quiet=False) -> None:
+    """Text goes in as data (an argument or the environment), never as part of a script.
+    quiet: for repeated notices, a balloon instead of a window that has to be closed."""
+    try:
+        if quiet and SYSTEM == "windows" and icon:
+            return icon.notify(text, TITLE)
+        if SYSTEM == "macos":
+            subprocess.Popen(["osascript", "-e", "on run a", "-e", "display notification (item 1 of a) with title (item 2 of a)", "-e", "end run", text, TITLE])
+        elif SYSTEM == "windows":
+            # A message box stays until it is read; a balloon can be missed. In a thread, so the tray keeps working.
+            import ctypes
+            threading.Thread(target=ctypes.windll.user32.MessageBoxW, args=(0, text, TITLE, 0x40 | 0x40000), daemon=True).start()
+        else:
+            subprocess.Popen(["notify-send", "--", TITLE, text])
+    except OSError:
+        if icon:
+            icon.notify(text, TITLE)
+
+
+def lock_screen() -> None:
+    if SYSTEM == "windows":
+        import ctypes
+        ctypes.windll.user32.LockWorkStation()
+    elif SYSTEM == "macos":
+        run(["pmset", "displaysleepnow"])  # locks when "require password" is set, the macOS default
+    else:
+        run(["loginctl", "lock-session"])
+
+
+SEES = {
+    "history": ("ប្រវត្តិកម្មវិធី និងវេបសាយតាមម៉ោង", "when each program and website was used"),
+    "titles": ("ចំណងជើង window", "window titles"),
+    "urls": ("អាសយដ្ឋានទំព័រវេបសាយ", "addresses of visited pages"),
+    "screenshots": ("រូបថតអេក្រង់តាមកាលកំណត់", "scheduled screenshots"),
+    "clipboard": ("ពិនិត្យរកទិន្នន័យសម្ងាត់ពេល copy (មិនផ្ញើអត្ថបទ)", "a check for sensitive data when copying (the text is not sent)"),
+}
+NOTICED = Path.home() / ".crosslab-notice.json"
+
+
+def sees_text(keys) -> tuple[str, str]:
+    known = [SEES[k] for k in keys if k in SEES]
+    return ", ".join(k for k, _ in known), ", ".join(e for _, e in known)
+
+
+class Session:
+    def __init__(self):
+        self.sees: list[str] | None = None  # unknown until the agent has answered
+        self.clip_seen = ""
+        self.icon = None
+        self.org = TITLE
+        self.connected = False
+
+    def call(self, path: str, body: dict) -> dict:
+        s = read_json(SESSION, None)
+        if not s:
+            raise httpx.ConnectError("agent not running")
+        r = httpx.post(f"http://127.0.0.1:{s['port']}{path}", json=body, headers={"X-CrossLab-Session": s["token"]}, timeout=40, trust_env=False)
+        return r.raise_for_status().json()
+
+    def loop(self) -> None:
+        user, tracking, titles = getpass.getuser(), False, False
+        while True:
+            try:
+                app = foreground_app() if tracking else ""
+                r = self.call("/session/sync", {"app": app, "title": window_title() if titles else "", "idle": idle_seconds(), "user": user})
+                self.connected, tracking, titles, self.org = True, r["tracking"], r.get("titles", False), r["org"]
+                self.announce(r.get("sees", []))
+                if r.get("clipboard") is not None:
+                    self.check_clipboard(r["clipboard"], app or foreground_app())
+                for a in r["do"]:
+                    threading.Thread(target=self.do, args=(a,), daemon=True).start()
+            except (httpx.HTTPError, OSError):
+                self.connected = False
+            time.sleep(5)
+
+    def announce(self, sees: list[str]) -> None:
+        """Everyone who uses this computer is told once about each kind of monitoring that was switched on."""
+        if sees == self.sees:
+            return
+        self.sees = sees
+        told = read_json(NOTICED, [])
+        new = [k for k in sees if k not in told]
+        if new:
+            km, en = sees_text(new)
+            notify(f"{self.org} បានបើក៖ {km}\n{self.org} switched on: {en}", self.icon)
+        if sorted(told) != sorted(sees):  # forgets what was switched off, so switching it on again is announced again
+            try:
+                NOTICED.write_text(json.dumps(sees))
+            except OSError:
+                pass
+
+    def check_clipboard(self, words: list[str], app: str) -> None:
+        text = clipboard_text()
+        seen = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest() if text else ""
+        if seen == self.clip_seen:
+            return
+        self.clip_seen = seen
+        for what in sensitive(text, words):
+            self.call("/session/clipboard", {"what": what, "app": app, "size": len(text)})
+
+    def do(self, a: dict) -> None:
+        if a["type"] == "message":
+            notify(a["text"], self.icon)
+        elif a["type"] == "lock":
+            lock_screen()
+        elif a["type"] == "screenshot":
+            notify(f"IT ({a['by']}) បានថតអេក្រង់នេះ។ មូលហេតុ៖ {a['reason']}\nIT took a screenshot of this screen.", self.icon, quiet=a.get("auto", False))
+            try:
+                self.call("/session/screenshot", {"command_id": a["command_id"], "image": capture()})
+            except Exception as e:
+                self.call("/session/screenshot", {"command_id": a["command_id"], "error": f"The screenshot failed: {type(e).__name__}"})
+
+    def support(self, *_) -> None:
+        try:
+            image = capture()  # before the browser covers the problem; the person can still leave it out
+        except Exception:
+            image = None
+        try:
+            webbrowser.open(self.call("/session/draft", {"image": image})["url"])
+        except (httpx.HTTPError, OSError):
+            notify("CrossLab មិនដំណើរការទេ។ The agent is not running.", self.icon)
+
+    def about(self, *_) -> None:
+        km, en = sees_text(self.sees or [])
+        more = f"\n\nបើកបន្ថែម៖ {km}\nAlso switched on: {en}" if km else ""
+        notify("IT អាចឃើញ៖ ព័ត៌មានម៉ាស៊ីន កម្មវិធីដែលបានប្រើ ពេលទំនេរ USB និងឯកសារដែលចម្លងចេញ។ រូបថតអេក្រង់ត្រូវបានជូនដំណឹងជានិច្ច។\n"
+               "IT can see: machine details, programs used, idle time, USB drives and files copied out. Screenshots are always announced." + more, self.icon)
+
+    def run(self) -> int:
+        threading.Thread(target=self.loop, daemon=True).start()
+        try:
+            import pystray
+            from PIL import Image, ImageDraw
+            img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            d.rounded_rectangle((4, 4, 60, 60), 14, fill="#1677ff")
+            d.line([(18, 33), (28, 43), (46, 22)], fill="white", width=7, joint="curve")
+            self.icon = pystray.Icon("crosslab", img, TITLE, pystray.Menu(
+                pystray.MenuItem("ស្នើសុំជំនួយ IT / IT support", self.support, default=True),
+                pystray.MenuItem("IT អាចឃើញអ្វីខ្លះ? / What can IT see?", self.about),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem(lambda _: f"{self.org} · {VERSION} · {'●' if self.connected else '○'}", None, enabled=False)))
+            self.icon.run()
+        except Exception as e:  # no tray on this desktop: keep reporting without the icon
+            print(f"no tray icon: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            while True:
+                time.sleep(3600)
+        return 0
+
+
+def main() -> int:
+    if SYSTEM == "linux" and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        print("No desktop session here", file=sys.stderr)
+        return 1
+    return Session().run()

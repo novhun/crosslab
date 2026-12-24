@@ -1,0 +1,120 @@
+"""Registers the watchdog with the operating system and the tray app with every user's sign-in."""
+from __future__ import annotations
+
+import os
+import plistlib
+import subprocess
+import sys
+from pathlib import Path
+
+from .store import DATA, HOME, PUBLIC, SYSTEM, run
+
+LABEL = "org.crosslab.agent"
+UNIT = Path("/etc/systemd/system/crosslab-agent.service")
+AUTOSTART = Path("/etc/xdg/autostart/crosslab-session.desktop")
+DAEMON = Path(f"/Library/LaunchDaemons/{LABEL}.plist")
+SESSION_AGENT = Path(f"/Library/LaunchAgents/{LABEL}.session.plist")
+RUN_KEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
+
+TASK = r"""
+$ErrorActionPreference='Stop'
+$a = New-ScheduledTaskAction -Execute $env:CL_PY -Argument '-m crosslab_agent watchdog' -WorkingDirectory $env:CL_APP
+# The second trigger starts it again within a minute if someone ends the task.
+$t = @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)))
+$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+$p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -RunLevel Highest
+Register-ScheduledTask -TaskName 'CrossLab Agent' -Action $a -Trigger $t -Settings $s -Principal $p -Force | Out-Null
+Start-ScheduledTask -TaskName 'CrossLab Agent'"""
+
+
+def _check(r) -> None:
+    if r.returncode:
+        raise SystemExit(f"{r.args[0]} failed: {(r.stderr or r.stdout).strip()[:500]}")
+
+
+def protect() -> None:
+    """Only administrators may change the agent; keys are not readable by others at all."""
+    PUBLIC.mkdir(parents=True, exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
+    if SYSTEM == "windows":
+        # Well-known SIDs, because the group names are translated: SYSTEM, Administrators, Users.
+        _check(run(["icacls", str(HOME), "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX"]))
+        _check(run(["icacls", str(DATA), "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F"]))
+    else:
+        os.chmod(HOME, 0o755)
+        os.chmod(DATA, 0o700)
+        os.chmod(PUBLIC, 0o755)
+
+
+def install() -> None:
+    env = {"PYTHONPATH": str(HOME / "app"), "CROSSLAB_AGENT_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1"}
+    if SYSTEM == "linux":
+        UNIT.write_text("[Unit]\nDescription=CrossLab agent watchdog\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\n"
+                        + "".join(f'Environment="{k}={v}"\n' for k, v in env.items())
+                        # KillMode=process: killing the watchdog must not take the agent down with it.
+                        + f'ExecStart="{sys.executable}" -m crosslab_agent watchdog\nRestart=always\nRestartSec=2\nKillMode=process\n\n[Install]\nWantedBy=multi-user.target\n')
+        AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
+        AUTOSTART.write_text(f'[Desktop Entry]\nType=Application\nName=CrossLab\nExec=env PYTHONPATH="{HOME}/app" CROSSLAB_AGENT_HOME="{HOME}" "{sys.executable}" -m crosslab_agent session\nX-GNOME-Autostart-enabled=true\n')
+        _check(run(["systemctl", "daemon-reload"]))
+        _check(run(["systemctl", "enable", "--now", "crosslab-agent"]))
+    elif SYSTEM == "macos":
+        base = {"EnvironmentVariables": env, "RunAtLoad": True, "KeepAlive": True}
+        DAEMON.write_bytes(plistlib.dumps({**base, "Label": LABEL, "ProgramArguments": [sys.executable, "-m", "crosslab_agent", "watchdog"], "AbandonProcessGroup": True}))
+        SESSION_AGENT.write_bytes(plistlib.dumps({**base, "Label": f"{LABEL}.session", "LimitLoadToSessionType": "Aqua", "ProgramArguments": [sys.executable, "-m", "crosslab_agent", "session"]}))
+        run(["launchctl", "bootout", f"system/{LABEL}"])
+        _check(run(["launchctl", "bootstrap", "system", str(DAEMON)]))
+        uid = os.stat("/dev/console").st_uid
+        if uid:
+            run(["launchctl", "bootstrap", f"gui/{uid}", str(SESSION_AGENT)])
+    else:
+        import winreg
+        _check(run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", TASK], env={**os.environ, "CL_PY": sys.executable, "CL_APP": str(HOME / "app")}))
+        # "-m" finds the package through the working directory for the task; the Run key has none, so it gets a launcher file.
+        launcher = HOME / "app" / "session.pyw"
+        launcher.write_text("import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nfrom crosslab_agent.session import main\nsys.exit(main())\n")
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, "CrossLab", 0, winreg.REG_SZ, f'"{pythonw}" "{launcher}"')
+        subprocess.Popen(["explorer.exe", str(launcher)])  # starts it as the signed-in user, without admin rights
+
+
+def uninstall() -> None:
+    from . import network
+    if SYSTEM == "linux":
+        run(["systemctl", "disable", "--now", "crosslab-agent"])
+        UNIT.unlink(missing_ok=True)
+        AUTOSTART.unlink(missing_ok=True)
+        run(["systemctl", "daemon-reload"])
+    elif SYSTEM == "macos":
+        uid = os.stat("/dev/console").st_uid
+        run(["launchctl", "bootout", f"gui/{uid}/{LABEL}.session"])
+        run(["launchctl", "bootout", f"system/{LABEL}"])
+        DAEMON.unlink(missing_ok=True)
+        SESSION_AGENT.unlink(missing_ok=True)
+    else:
+        import winreg
+        run(["powershell", "-NoProfile", "-Command", "Stop-ScheduledTask 'CrossLab Agent'; Unregister-ScheduledTask 'CrossLab Agent' -Confirm:$false"])
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.DeleteValue(k, "CrossLab")
+        except OSError:
+            pass
+    stop_processes()
+    # Leave the machine as it was: network open, websites reachable.
+    if network.is_isolated():
+        network.release()
+    network.write_hosts([], None)
+
+
+def stop_processes() -> None:
+    from .watchdog import ALIVE, SELF_ALIVE, alive, pid_running
+    import signal
+    import time
+    for path in (SELF_ALIVE, ALIVE):  # the watchdog first, or it would start the agent again
+        pid, age = alive(path)
+        if age < 60 and pid_running(pid):
+            os.kill(pid, signal.SIGTERM)
+            for _ in range(40):
+                if not pid_running(pid):
+                    break
+                time.sleep(0.25)

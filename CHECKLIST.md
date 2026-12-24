@@ -1,0 +1,84 @@
+# CrossLab 1.1.0 – Checklist
+
+- ✅ មាន និងមានតេស្ត
+- 🟡 មាន ប៉ុន្តែមិនទាន់សាកលើឧបករណ៍ពិត
+- 🆕 បន្ថែមក្នុង 1.1.0
+
+**Windows ទាំងមូលមិនទាន់សាកលើម៉ាស៊ីនពិត** ដូច្នេះមុខងារ agent លើ Windows ទាំងអស់គួរចាត់ទុកជា 🟡។
+
+## ១. Network (Agentless)
+
+| មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| Device Discovery & Inventory | 🟡 🆕 | បណ្តាញ។ IP, MAC, Hostname, ក្រុមហ៊ុនផលិត |
+| Internet Access Control | 🟡 🆕 | បណ្តាញ > បិទ។ MikroTik RouterOS 7 ប៉ុណ្ណោះ។ ម៉ាស៊ីនមាន agent អាចផ្តាច់ដោយគ្មាន router |
+| Bandwidth Shaping | 🟡 🆕 | តាមឧបករណ៍ ឬផ្នែក។ ត្រូវការ MikroTik |
+| DNS / Web & App Filtering | ✅ / 🟡 🆕 | Agent បិទវេបសាយ និងកម្មវិធី។ Router DNS (🆕 🟡) សម្រាប់ឧបករណ៍គ្មាន agent |
+| Rogue Device Detection | ✅ 🆕 | Alert និងបិទស្វ័យប្រវត្តិ (ជាជម្រើស) |
+| Network Anomaly Detection | ✅ / 🟡 🆕 | Upload ខុសប្រក្រតី ✅។ Port scan 🆕 ✅ (Linux)។ Network scan, TCP flood 🆕 🟡 |
+
+## ២. Asset & Health
+
+| មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| Hardware Inventory & Change Alert | ✅ | ម៉ាស៊ីន > គ្រឿងបន្លាស់ |
+| Real-time Performance | ✅ | រៀងរាល់ ៦០ វិនាទី។ macOS អានកម្តៅមិនបាន |
+| Predictive Alerts | ✅ | Disk > 90%, ព្យាករ Disk ពេញ, CPU ក្តៅ, ថ្ម |
+| Software Inventory & License | ✅ | កម្មវិធី និង License |
+
+## ៣. Productivity
+
+| មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| App Tracking | ✅ | ផលិតភាព |
+| Window Title | 🟡 🆕 | បិទពីដំបូង។ ការកំណត់ > ការតាមដានលម្អិត |
+| Web Browsing History | 🟡 🆕 | Domain និងម៉ោង, URL ជាជម្រើស។ ត្រូវការ browser extension |
+| Productivity Categorization | ✅ 🆕 | ពិន្ទុជាភាគរយ |
+| Idle Time | ✅ | ផលិតភាព > ពេលទំនេរ |
+| Screenshot | ✅ / 🟡 🆕 | តាមតម្រូវការ ✅។ តាមកាលកំណត់ 🆕 🟡 |
+
+## ៤. DLP
+
+| មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| USB Whitelisting | 🟡 | ការពារទិន្នន័យ |
+| File Transfer Logging | ✅ | USB និង Cloud (Cloud ត្រូវការ extension) |
+| Clipboard Monitoring | 🟡 🆕 | បិទពីដំបូង។ លេខកាត, private key, ពាក្យកំណត់ដោយ admin។ មិនផ្ញើអត្ថបទ |
+
+## ៥. Remote Control
+
+| មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| Shutdown, Restart, Lock | 🟡 | បញ្ជាពីចម្ងាយ |
+| Sleep | 🟡 🆕 | បញ្ជាពីចម្ងាយ |
+| Scheduled Power & WoL | 🟡 | កាលវិភាគបិទបើក |
+| Remote Script | ✅ | បញ្ជាពីចម្ងាយ |
+| Software Deployment & Patching | ✅ | Linux ✅។ Windows និង macOS 🟡 |
+| Broadcast Messaging | ✅ | ទាំងអស់ ឬតាមផ្នែក |
+| Self-Healing Agent | ✅ | Watchdog។ អ្នកមានសិទ្ធិ admin នៅតែអាចលុបបាន |
+
+## ៦. Policy
+
+| មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| Department Policies | ✅ | ច្បាប់តាមផ្នែក |
+| Time-Based Rules | ✅ 🆕 | ច្បាប់ដែលមានម៉ោងឈ្នះច្បាប់ពេញមួយថ្ងៃជានិច្ច ដូច្នេះ "អនុញ្ញាត ១២:០០–១៣:០០" ដំណើរការមិនថាបង្កើតមុន ឬក្រោយ |
+
+## ៧. Security
+
+| មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| TLS / WSS | ✅ | Router ក៏ត្រូវការ HTTPS និង certificate ដែលបានផ្ទៀងផ្ទាត់ |
+| mTLS + API Token | ✅ | |
+| Admin RBAC | ✅ 🆕 | Admin, IT, សវនករ, អ្នកមើល, HR / Manager 🆕 |
+| Audit Logs | ✅ | រកឃើញការកែប្រែ។ មើលប្រវត្តិ និងរបាយការណ៍ក៏ត្រូវកត់ត្រា 🆕 |
+
+## ៨. Dashboard & Integrations
+
+| មុខងារ | ស្ថានភាព | កន្លែង និងដែនកំណត់ |
+| --- | --- | --- |
+| Web Dashboard | ✅ | ខ្មែរ និងអង់គ្លេស |
+| Lab 3D & Console | ✅ 🆕 | មើល និងបញ្ជាម៉ាស៊ីនក្នុង 3D ឬវាយពាក្យបញ្ជា |
+| Automated Reports | ✅ 🆕 | PDF និង Excel។ ការផ្ញើ Email ពិត 🟡 |
+| ChatOps | 🟡 🆕 | បន្ថែម `/lock` `/restart` `/message` `/hosts` `/scan` |
+| IT Ticketing | ✅ | ពី System Tray |

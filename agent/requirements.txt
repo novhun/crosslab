@@ -1,0 +1,7 @@
+psutil>=6
+httpx>=0.27
+websockets>=13
+cryptography>=43
+Pillow>=10
+pystray>=0.19
+scapy>=2.5
