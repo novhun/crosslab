@@ -7,6 +7,12 @@ Versions follow [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`)
 
 - _Add upcoming features or fixes here before running `./version.sh`._
 
+## [1.12.1] - 2026-12-25
+
+- Add CrossLab desktop launcher build workflow and enhancements to the desktop application.
+- Add interactive menu, agy-powered release note generation, and automatic version bumping to version.sh.
+- Update GitHub Actions versions and improve release workflow logic.
+
 ## [1.12.0] - 2026-12-25
 
 - Limit a computer user to chosen apps: every other app window is closed (`0011_user_apps`).
