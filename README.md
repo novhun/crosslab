@@ -173,7 +173,15 @@ python -m app.cli db copy <url ថ្មី>    # ផ្ទេរទិន្ន
 
 1. ដាក់កូដលើ Git ហើយដំឡើង server ដោយ `git clone`។
 2. ដាក់អាសយដ្ឋាន repository ក្នុង **ការកំណត់**។
-3. ពេលចេញ version ថ្មី សូមកែ file `VERSION` commit រួចបង្កើត tag ដូចជា `v1.1.0`។
+3. ពេលចេញ version ថ្មី សូមប្រើ `./version.sh` ដើម្បីកែ `VERSION`, ឯកសារ version ទាំងអស់, និង `CHANGELOG.md` ដោយស្វ័យប្រវត្តិ៖
+
+```bash
+./version.sh show                                                    # មើល version បច្ចុប្បន្ន
+./version.sh minor --note "មុខងារថ្មី" --next "មុខងារបន្ទាប់" --dry-run  # សាកមើលមុន
+./version.sh minor --note "មុខងារថ្មី" --next "មុខងារបន្ទាប់" --push     # commit, tag និង push ទៅ GitHub
+```
+
+GitHub Action (`.github/workflows/release.yml`) នឹងពិនិត្យ `VERSION` ដោយស្វ័យប្រវត្តិពេល push ទៅ `main` ឬ tag `v*` រួច build desktop installer ទាំងអស់ និងបង្កើត GitHub Release ដោយស្វ័យប្រវត្តិ។
 
 Dashboard នឹងប្រាប់ពេលមាន version ថ្មី។ វាមិនដំឡើងដោយខ្លួនឯងទេ។ ដើម្បីដំឡើង សូម backup រួចដំណើរការ `python -m app.cli update` ហើយបើក server ឡើងវិញ។
 

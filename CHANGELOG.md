@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to CrossLab are documented in this file.
+Versions follow [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).
+
+## [Unreleased]
+
+- _Add upcoming features or fixes here before running `./version.sh`._
+
+## [1.11.0] - 2026-12-25
+
+- Add device seating management (`0008_device_seating`).
+- Add rejoin requests for removed devices (`0009_rejoin_requests`).
+- Add host details and network vendor/SNMP identification (`0010_host_details`).
+- Add agent self-locate, language selection, and neighbour MAC reporting.
+- Add desktop app setup packaging and build scripts (`build.py`, `build.sh`, `build.cmd`, `packaging/`).
+- Update documentation, checklist, and translations across all 5 languages.
+
+## [1.5.1] - 2026-12-24
+
+- Add remote sessions support (`0005_remote_sessions`).
+- Add computer users and login hours management (`0006_computer_users`).
+- Add application icons inventory support (`0007_app_icons`).
+
+## [1.2.0] - 2026-12-24
+
+- Add support for additional Linux package managers and mobile web app interface (`0004_phones`).
+- Add multi-language support (English, Khmer, Chinese, Vietnamese, Lao) across web, server, and agent.
+- Add CrossLab logo assets and integrate branding across client and agent.
+- Fix sidebar menu to scroll independently of the sider header.
+
+## [1.1.0] - 2026-12-24
+
+- Initial CrossLab release (server, web dashboard, agent, watchdog, tray, browser extension).
