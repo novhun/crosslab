@@ -48,7 +48,7 @@ jobs:
       prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
@@ -126,10 +126,10 @@ jobs:
             targets: mac-arm64 mac-x64
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -149,7 +149,7 @@ jobs:
           python build.py ${{ matrix.targets }}
 
       - name: Upload installer artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: installers-${{ matrix.name }}
           path: dist/CrossLab-Agent-*
@@ -173,10 +173,10 @@ jobs:
             os: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -200,7 +200,7 @@ jobs:
           python packaging/build_desktop.py --clean
 
       - name: Upload desktop launcher artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.name }}
           path: dist/CrossLab-Desktop-*
@@ -214,13 +214,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
       - name: Download built release artifacts
         if: needs.build.result == 'success' || needs.build_desktop.result == 'success'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -248,34 +248,27 @@ jobs:
           echo "has_assets=$HAS_ASSETS" >> "$GITHUB_OUTPUT"
           echo "has_notes=$HAS_NOTES" >> "$GITHUB_OUTPUT"
 
-      - name: Ensure release tag exists
-        env:
-          TAG: ${{ needs.check.outputs.tag }}
-          VERSION: ${{ needs.check.outputs.version }}
-          TARGET_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
-            echo "Tag ${TAG} already exists on origin."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "$TAG" "$TARGET_SHA" -m "CrossLab ${TAG}"
-            git push origin "refs/tags/${TAG}"
-            echo "Created and pushed tag ${TAG}."
-          fi
-
       - name: Create and publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
+          TARGET_SHA: ${{ github.sha }}
           HAS_ASSETS: ${{ steps.prep.outputs.has_assets }}
           HAS_NOTES: ${{ steps.prep.outputs.has_notes }}
           DRAFT: ${{ needs.check.outputs.draft }}
           PRERELEASE: ${{ needs.check.outputs.prerelease }}
         run: |
           set -euo pipefail
-          ARGS=("$TAG" "--title" "CrossLab ${TAG}" "--verify-tag")
+          ARGS=("$TAG" "--title" "CrossLab ${TAG}")
+
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} already exists on GitHub."
+            ARGS+=("--verify-tag")
+          else
+            echo "Tag ${TAG} does not exist yet; creating it at ${TARGET_SHA}."
+            ARGS+=("--target" "$TARGET_SHA")
+          fi
+
           if [[ "$HAS_NOTES" == "true" ]]; then
             ARGS+=("--notes-file" "release-notes.md")
           else
@@ -288,6 +281,12 @@ jobs:
             ARGS+=("--prerelease")
           fi
           if [[ "$HAS_ASSETS" == "true" ]]; then
-            ARGS+=(dist/CrossLab-* dist/SHA256SUMS.txt)
+            shopt -s nullglob
+            ASSETS=(dist/CrossLab-*)
+            if [[ -f dist/SHA256SUMS.txt ]]; then
+              ASSETS+=(dist/SHA256SUMS.txt)
+            fi
+            ARGS+=("${ASSETS[@]}")
           fi
+
           gh release create "${ARGS[@]}"
