@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import queue
 import shutil
@@ -25,22 +26,88 @@ import time
 import webbrowser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+IS_WINDOWS = os.name == "nt"
+IS_MAC = sys.platform == "darwin"
+FROZEN = bool(getattr(sys, "frozen", False))
+ASSET_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+SETTINGS_FILE = Path.home() / ".crosslab-desktop.json"
+
+
+def is_crosslab_root(path: Path) -> bool:
+    return (path / "server/app/cli.py").exists()
+
+
+def load_saved_root() -> Path | None:
+    try:
+        if SETTINGS_FILE.exists():
+            data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            raw = data.get("root")
+            if raw:
+                p = Path(raw).expanduser().resolve()
+                if is_crosslab_root(p):
+                    return p
+    except (OSError, json.JSONDecodeError):
+        pass
+    return None
+
+
+def save_root(path: Path) -> None:
+    try:
+        SETTINGS_FILE.write_text(json.dumps({"root": str(path.resolve())}, indent=2) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def detect_root(explicit: str | None = None) -> Path:
+    if explicit:
+        return Path(explicit).expanduser().resolve()
+    env_root = os.environ.get("CROSSLAB_ROOT")
+    if env_root:
+        return Path(env_root).expanduser().resolve()
+    if not FROZEN:
+        return Path(__file__).resolve().parent
+    exe_dir = Path(sys.executable).resolve().parent
+    candidates = [exe_dir]
+    # Walk out of macOS "CrossLab Desktop.app/Contents/MacOS"
+    if exe_dir.name == "MacOS" and exe_dir.parent.name == "Contents":
+        candidates.append(exe_dir.parent.parent.parent)
+    saved = load_saved_root()
+    if saved:
+        candidates.insert(0, saved)
+    candidates.append(Path.cwd().resolve())
+    for c in candidates:
+        if is_crosslab_root(c):
+            return c
+    return saved or exe_dir
+
+
+ROOT = detect_root()
 SERVER_DIR = ROOT / "server"
 WEB_DIR = ROOT / "web"
 DATA_DIR = SERVER_DIR / "data"
 VERSION_FILE = ROOT / "VERSION"
 ENV_FILE = SERVER_DIR / ".env"
 
-IS_WINDOWS = os.name == "nt"
-IS_MAC = sys.platform == "darwin"
+
+def set_root(path: Path) -> None:
+    global ROOT, SERVER_DIR, WEB_DIR, DATA_DIR, VERSION_FILE, ENV_FILE
+    ROOT = path.resolve()
+    SERVER_DIR = ROOT / "server"
+    WEB_DIR = ROOT / "web"
+    DATA_DIR = SERVER_DIR / "data"
+    VERSION_FILE = ROOT / "VERSION"
+    ENV_FILE = SERVER_DIR / ".env"
 
 
 def read_version() -> str:
-    try:
-        return VERSION_FILE.read_text(encoding="utf-8").strip() or "0.0.0"
-    except OSError:
-        return "0.0.0"
+    for candidate in (VERSION_FILE, ASSET_ROOT / "VERSION"):
+        try:
+            text = candidate.read_text(encoding="utf-8").strip()
+            if text:
+                return text
+        except OSError:
+            continue
+    return "0.0.0"
 
 
 def load_env(path: Path) -> dict[str, str]:
@@ -274,7 +341,11 @@ def run_gui(auto_start: bool, auto_open: bool) -> int:
             style.configure("Primary.TButton", padding=(14, 7))
 
         def _load_logo(self):
-            logo_candidates = [SERVER_DIR / "app/mobile/logo.png", WEB_DIR / "src/images/logo-large.png"]
+            logo_candidates = [
+                SERVER_DIR / "app/mobile/logo.png",
+                ASSET_ROOT / "server/app/mobile/logo.png",
+                WEB_DIR / "src/images/logo-large.png",
+            ]
             path = next((p for p in logo_candidates if p.exists()), None)
             if not path:
                 return None
@@ -337,8 +408,13 @@ def run_gui(auto_start: bool, auto_open: bool) -> int:
             if self.cfg["mobile_link"]:
                 add_info_row(next_row, "Phones", self.cfg["mobile_link"])
                 next_row += 1
+            add_info_row(next_row, "Folder", str(ROOT))
+            self.root_status_lbl = info.grid_slaves(row=next_row, column=1)[0]
+            next_row += 1
             add_info_row(next_row, "Web build", "Ready (web/dist)" if self.cfg["web_ready"] else "Missing (click Build Web)")
             self.web_status_lbl = info.grid_slaves(row=next_row, column=1)[0]
+            self.dashboard_lbl = info.grid_slaves(row=0, column=1)[0]
+            self.agent_lbl = info.grid_slaves(row=1, column=1)[0]
 
             # Controls bar
             controls = ttk.Frame(outer)
@@ -373,6 +449,7 @@ def run_gui(auto_start: bool, auto_open: bool) -> int:
 
             ttk.Button(utils, text="Clear Log", command=self.clear_log).pack(side="right", padx=(4, 0))
             ttk.Button(utils, text="Copy Log", command=self.copy_log).pack(side="right", padx=(4, 0))
+            ttk.Button(utils, text="Choose Folder", command=self.choose_folder).pack(side="right", padx=(4, 0))
             ttk.Button(utils, text="Data Folder", command=lambda: open_folder(DATA_DIR)).pack(side="right", padx=(4, 0))
             ttk.Button(utils, text="Copy URL", command=self.copy_url).pack(side="right", padx=(4, 0))
             ttk.Checkbutton(utils, text="Auto-scroll", variable=self.auto_scroll).pack(side="right", padx=(0, 10))
@@ -607,6 +684,31 @@ def run_gui(auto_start: bool, auto_open: bool) -> int:
             self.root.clipboard_clear()
             self.root.clipboard_append(text)
 
+        def choose_folder(self) -> None:
+            from tkinter import filedialog
+
+            chosen = filedialog.askdirectory(title="Select CrossLab Project Folder", initialdir=str(ROOT))
+            if not chosen:
+                return
+            path = Path(chosen).resolve()
+            if not is_crosslab_root(path):
+                messagebox.showerror(
+                    "Invalid folder",
+                    f"Could not find server/app/cli.py inside:\n{path}\n\nSelect your CrossLab folder.",
+                )
+                return
+            if self.proc is not None and self.proc.poll() is None:
+                messagebox.showwarning("Server running", "Stop the running server before switching folders.")
+                return
+            set_root(path)
+            save_root(path)
+            self.cfg = read_config()
+            self.root_status_lbl.configure(text=str(ROOT))
+            self.dashboard_lbl.configure(text=self.cfg["dashboard_url"])
+            self.agent_lbl.configure(text=self.cfg["agent_url"])
+            self.web_status_lbl.configure(text="Ready (web/dist)" if self.cfg["web_ready"] else "Missing (click Build Web)")
+            self._append_log(f"\n[ui] Switched CrossLab folder to: {ROOT}\n")
+
         def clear_log(self) -> None:
             self.log_text.configure(state="normal")
             self.log_text.delete("1.0", "end")
@@ -631,12 +733,16 @@ def run_gui(auto_start: bool, auto_open: bool) -> int:
 
 
 def main() -> int:
-    os.chdir(ROOT)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--root", help="path to the CrossLab project folder (contains server/ and web/)")
     p.add_argument("--start", action="store_true", help="start the server automatically on launch")
     p.add_argument("--open", action="store_true", help="open the dashboard window once the server is ready")
     p.add_argument("--check", action="store_true", help="print detected configuration and server status without opening a window")
     a = p.parse_args()
+    if a.root:
+        set_root(detect_root(a.root))
+    if ROOT.exists():
+        os.chdir(ROOT)
     if a.check:
         return cmd_check()
     try:

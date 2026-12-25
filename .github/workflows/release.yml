@@ -14,6 +14,10 @@ on:
         description: 'Build desktop agent installers (exe, dmg, deb, tar.gz)'
         type: boolean
         default: true
+      build_desktop:
+        description: 'Build CrossLab Desktop Launcher app (exe, dmg, tar.gz)'
+        type: boolean
+        default: true
       draft:
         description: 'Create the GitHub release as a draft'
         type: boolean
@@ -39,6 +43,7 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
       should_release: ${{ steps.meta.outputs.should_release }}
       build_installers: ${{ steps.meta.outputs.build_installers }}
+      build_desktop: ${{ steps.meta.outputs.build_desktop }}
       draft: ${{ steps.meta.outputs.draft }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
     steps:
@@ -55,6 +60,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_BUILD: ${{ inputs.build_installers }}
+          INPUT_DESKTOP: ${{ inputs.build_desktop }}
           INPUT_DRAFT: ${{ inputs.draft }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
@@ -81,10 +87,12 @@ jobs:
           fi
 
           BUILD_INSTALLERS="true"
+          BUILD_DESKTOP="true"
           DRAFT="false"
           PRERELEASE="false"
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             BUILD_INSTALLERS="${INPUT_BUILD:-true}"
+            BUILD_DESKTOP="${INPUT_DESKTOP:-true}"
             DRAFT="${INPUT_DRAFT:-false}"
             PRERELEASE="${INPUT_PRERELEASE:-false}"
           fi
@@ -94,11 +102,12 @@ jobs:
             echo "tag=$TAG"
             echo "should_release=$SHOULD_RELEASE"
             echo "build_installers=$BUILD_INSTALLERS"
+            echo "build_desktop=$BUILD_DESKTOP"
             echo "draft=$DRAFT"
             echo "prerelease=$PRERELEASE"
           } >> "$GITHUB_OUTPUT"
 
-          echo "VERSION=$VERSION TAG=$TAG SHOULD_RELEASE=$SHOULD_RELEASE BUILD_INSTALLERS=$BUILD_INSTALLERS"
+          echo "VERSION=$VERSION TAG=$TAG SHOULD_RELEASE=$SHOULD_RELEASE BUILD_INSTALLERS=$BUILD_INSTALLERS BUILD_DESKTOP=$BUILD_DESKTOP"
 
   build:
     name: Build installers (${{ matrix.name }})
@@ -147,10 +156,61 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  build_desktop:
+    name: Build desktop launcher (${{ matrix.name }})
+    needs: check
+    if: needs.check.outputs.should_release == 'true' && needs.check.outputs.build_desktop == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-latest
+          - name: windows-x64
+            os: windows-latest
+          - name: macos-arm64
+            os: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install system tkinter (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk
+
+      - name: Install desktop build tools
+        run: python -m pip install --upgrade pip pyinstaller pillow
+
+      - name: Build CrossLab Desktop Launcher
+        shell: bash
+        env:
+          MAC_SIGN_IDENTITY: ${{ secrets.CROSSLAB_MAC_IDENTITY }}
+        run: |
+          if [[ -n "$MAC_SIGN_IDENTITY" ]]; then
+            export CROSSLAB_MAC_IDENTITY="$MAC_SIGN_IDENTITY"
+          fi
+          python packaging/build_desktop.py --clean
+
+      - name: Upload desktop launcher artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: dist/CrossLab-Desktop-*
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: Publish GitHub Release
-    needs: [check, build]
-    if: always() && needs.check.outputs.should_release == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    needs: [check, build, build_desktop]
+    if: always() && needs.check.outputs.should_release == 'true' && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.build_desktop.result == 'success' || needs.build_desktop.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -158,8 +218,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download built installers
-        if: needs.build.result == 'success'
+      - name: Download built release artifacts
+        if: needs.build.result == 'success' || needs.build_desktop.result == 'success'
         uses: actions/download-artifact@v4
         with:
           path: dist
@@ -173,8 +233,8 @@ jobs:
         run: |
           set -euo pipefail
           HAS_ASSETS="false"
-          if compgen -G "dist/CrossLab-Agent-*" >/dev/null; then
-            (cd dist && sha256sum CrossLab-Agent-* | sort -k2 > SHA256SUMS.txt)
+          if compgen -G "dist/CrossLab-*" >/dev/null; then
+            (cd dist && sha256sum CrossLab-* | sort -k2 > SHA256SUMS.txt)
             cat dist/SHA256SUMS.txt
             HAS_ASSETS="true"
           fi
@@ -228,6 +288,6 @@ jobs:
             ARGS+=("--prerelease")
           fi
           if [[ "$HAS_ASSETS" == "true" ]]; then
-            ARGS+=(dist/CrossLab-Agent-* dist/SHA256SUMS.txt)
+            ARGS+=(dist/CrossLab-* dist/SHA256SUMS.txt)
           fi
           gh release create "${ARGS[@]}"
