@@ -60,5 +60,11 @@
   "why_by_it": "IT kết thúc",
   "why_midnight": "Sang ngày mới",
   "why_lost": "Mất kết nối",
-  "why_not_here": "Không thuộc máy này"
+  "why_not_here": "Không thuộc máy này",
+  "apps": "Ứng dụng",
+  "all_apps": "Tất cả ứng dụng",
+  "only_these_apps": "Chỉ các ứng dụng bên dưới",
+  "only_these_apps_help": "Mọi ứng dụng khác sẽ tự đóng. Có hiệu lực khi người này đăng nhập bằng CrossLab, hoặc trên máy được giao cho họ mà không yêu cầu đăng nhập. Cần agent 1.12 trở lên.",
+  "allowed_apps": "Ứng dụng người này được dùng",
+  "allowed_apps_help": "Chọn trong danh sách hoặc gõ tên tệp chương trình, ví dụ acad hoặc photoshop*. Trình quản lý tệp, menu Start và bàn phím luôn dùng được. Nếu danh sách không có trình duyệt, biểu mẫu hỗ trợ không mở được."
 }

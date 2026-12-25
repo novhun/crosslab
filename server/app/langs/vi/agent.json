@@ -89,5 +89,7 @@
   "menu_update": "Kiểm tra cập nhật",
   "update_current": "Bạn đang dùng phiên bản mới nhất ({v}).",
   "update_started": "Đang cài đặt phiên bản {v}. CrossLab sẽ tự khởi động lại sau khoảng một phút.",
-  "update_by_it": "Bản CrossLab này do bộ phận IT cập nhật."
+  "update_by_it": "Bản CrossLab này do bộ phận IT cập nhật.",
+  "apps_only": "Tại đây bạn chỉ dùng được các ứng dụng này: {list}. Hãy lưu công việc: các ứng dụng khác đang mở sẽ đóng sau 1 phút.",
+  "app_not_assigned": "{app}: ứng dụng này không có trong danh sách của bạn. Hãy hỏi IT nếu bạn cần."
 }

@@ -9,6 +9,15 @@ PROTECTED = {"system", "registry", "smss", "csrss", "wininit", "winlogon", "serv
              "launchd", "kernel_task", "windowserver", "loginwindow", "finder", "dock", "systemuiserver", "systemd", "init", "dbus-daemon", "xorg",
              "xwayland", "gnome-shell", "plasmashell", "python", "python3", "pythonw", "crosslab_agent", "sshd"}
 
+# Where a person is limited to chosen apps, the parts of the system itself stay open too: start menu, search, keyboards, help
+# for people who see or hear badly, questions of the system, printing.
+SHELL = {"applicationframehost", "shellexperiencehost", "shellhost", "startmenuexperiencehost", "searchhost", "searchapp", "searchui", "textinputhost", "lockapp", "logonui", "consent", "credentialuibroker",
+         "sihost", "ctfmon", "taskhostw", "tabtip", "osk", "narrator", "magnify", "dllhost", "rundll32", "openwith", "pickerhost", "werfault", "splwow64", "printdialog", "smartscreen", "securityhealthsystray",
+         "msedgewebview2", "runtimebroker", "backgroundtaskhost", "widgets", "keyman", "kmshell", "unikeynt",
+         "control center", "controlcenter", "notificationcenter", "spotlight", "securityagent", "coreautha", "universalaccessauthwarn", "usernotificationcenter", "screencaptureui", "voiceover", "wallpaper",
+         "nautilus", "nemo", "thunar", "dolphin", "pcmanfm", "caja", "gnome-session-binary", "gjs", "xfce4-panel", "xfce4-session", "xfdesktop", "xfwm4", "cinnamon", "mate-panel", "marco", "lxpanel", "openbox", "kwin_x11", "kwin_wayland",
+         "ksmserver", "xdg-desktop-portal", "xdg-desktop-portal-gtk", "xdg-desktop-portal-gnome", "polkit-gnome-authentication-agent-1", "polkit-kde-authentication-agent-1", "ibus-ui-gtk3", "ibus-extension-gtk3", "fcitx5", "onboard", "orca"}
+
 
 def base(name: str) -> str:
     return name.lower().removesuffix(".exe").removesuffix(".app")
@@ -22,6 +31,10 @@ def matches(kind: str, pattern: str, value: str) -> bool:
         p = p.removeprefix("*.")
         return v == p or v.endswith("." + p)
     return fnmatch(base(v), base(p))
+
+
+def assigned(names: list[str], app: str) -> bool:
+    return base(app) in PROTECTED or base(app) in SHELL or any(matches("app", n, app) for n in names)
 
 
 def active(rule: dict, at: datetime) -> bool:

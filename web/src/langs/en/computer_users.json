@@ -60,5 +60,11 @@
   "why_by_it": "Ended by IT",
   "why_midnight": "New day",
   "why_lost": "Connection lost",
-  "why_not_here": "Assigned elsewhere"
+  "why_not_here": "Assigned elsewhere",
+  "apps": "Apps",
+  "all_apps": "All apps",
+  "only_these_apps": "Only the apps below",
+  "only_these_apps_help": "Every other app closes by itself. Works while this person is signed in with CrossLab, or on a machine they are assigned to that has no sign-in. Needs agent 1.12 or later.",
+  "allowed_apps": "Apps this person may use",
+  "allowed_apps_help": "Choose from the list, or type the name of the program file, such as acad or photoshop*. Files, the start menu and keyboards always work. Without a browser in the list, the support form cannot open."
 }

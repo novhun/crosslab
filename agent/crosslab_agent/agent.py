@@ -58,6 +58,7 @@ class Agent:
         self.finder = find.Finder(self)
         self.next_shot = 0.0
         self.closed_at: dict[str, float] = {}
+        self.only = (self.policy.get("only_apps"), 0.0)  # the apps this person is limited to, and since when
 
     def emit(self, event: dict) -> None:
         """For events an admin should see right away."""
@@ -173,6 +174,7 @@ class Agent:
         if policy != self.policy:
             self.policy = policy
             write(POLICY, json.dumps(policy))
+        self._new_list()
         self.local.languages.refresh()
         self.share.watch.scanner = set(policy.get("scanner_ports", []))
         self.seat.sync()  # an answer to a request, or signed out by IT
@@ -271,6 +273,45 @@ class Agent:
             network.release()
             self.tell_user("released")
 
+    @property
+    def limited(self) -> bool:
+        return self.enforce and bool(self.only[0])
+
+    def _new_list(self) -> None:
+        new = self.policy.get("only_apps")
+        if new == self.only[0]:
+            return
+        self.only = (new, time.time())
+        if self.limited:
+            self.tell_user("apps_only", list=", ".join(new["show"]))
+
+    def close_others(self, pids: list) -> None:
+        """pids: programs with a window, as the tray app sees them. Everything about them is looked up again here, because
+        that list comes from the person's own account. What was already open when the list began gets a minute, for saving."""
+        allowed, since = self.only
+        if not self.enforce or not allowed:
+            return
+        closing = []
+        for pid in {x for x in pids if type(x) is int and x > 4} - {os.getpid(), os.getppid()}:
+            try:
+                p = psutil.Process(pid)
+                name = p.name()
+                if rules.assigned(allowed["names"], name) or p.create_time() < since and time.time() < since + 60 or not of_a_person(p):
+                    continue
+                p.terminate()
+                closing.append(p)
+            except psutil.Error:
+                continue
+            if time.time() - self.closed_at.get(name, 0) > 300:
+                self.closed_at[name] = time.time()
+                self.emit({"kind": "app_blocked", "app": name})
+                self.tell_user("app_not_assigned", app=name)
+        for p in psutil.wait_procs(closing, 3)[1] if closing else []:
+            try:
+                p.kill()
+            except psutil.Error:
+                pass
+
     def _apps(self) -> None:
         app_rules = [r for r in self.policy.get("rules", []) if r["kind"] == "app"]
         if not any(r["action"] == "block" for r in app_rules):
@@ -306,13 +347,14 @@ class Agent:
     def _keep_tray(self) -> None:
         """Without the tray app nobody can be asked, shown or told anything, so it is started again when it is gone.
         macOS does that by itself; on Linux it only matters where people must sign in."""
-        wanted = self.seat.required or SYSTEM == "windows" and bool(psutil.users())
+        must = self.seat.required or self.limited
+        wanted = self.seat.required or (SYSTEM == "windows" or self.limited) and bool(psutil.users())
         if not wanted or self.local.has_session:
             self.no_tray_since, self.tray_wait = 0.0, 20
         elif not self.no_tray_since:
             self.no_tray_since = time.time()
         elif time.time() - self.no_tray_since > self.tray_wait:
-            self.no_tray_since, self.tray_wait = time.time(), 20 if self.seat.required else min(600, self.tray_wait * 2)
+            self.no_tray_since, self.tray_wait = time.time(), 20 if must else min(600, self.tray_wait * 2)
             from .service import start_session
             start_session()
 
@@ -435,6 +477,15 @@ class Agent:
         self.report(c["id"], True, 0, f"{VERSION} → {p['version']}, restarting")
         self.exit_code = RESTART_CODE
         self.stop.set()
+
+
+def of_a_person(p: psutil.Process) -> bool:
+    """Not a program of the system itself."""
+    if SYSTEM != "windows":
+        return p.uids().real != 0
+    import ctypes
+    session = ctypes.c_ulong()
+    return bool(ctypes.windll.kernel32.ProcessIdToSessionId(p.pid, ctypes.byref(session))) and session.value != 0
 
 
 def main() -> int:

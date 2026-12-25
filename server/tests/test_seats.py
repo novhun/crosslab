@@ -185,3 +185,28 @@ def test_lock_and_people_per_machine(admin, enroll, user, clock, db):
     assert login_as(admin, "operator").post("/api/seating", json={"device_ids": [a.id], "signin_mode": "off"}).status_code == 403
     admin.delete(f"/api/computer-users/{dara}")
     assert row(a)["assigned"] == []
+
+
+def test_only_the_assigned_apps(admin, enroll, user, db):
+    pc = enroll("PC-1")
+    limit = lambda: pc.get("/agent/v1/policy").json()["only_apps"]
+    sok, dara = user(apps_only=True, apps=["Microsoft Word", " acad ", "ACAD"]), user("dara", apps_only=True, apps=["Google Chrome"])
+    free = user("free")
+    assert limit() is None  # nobody is known to sit there
+    seat = lambda *ids, **k: admin.post("/api/seating", json={"device_ids": [admin.get("/api/devices").json()[0]["id"]], "user_ids": list(ids), **k})
+    seat(sok)
+    assert limit() == {"names": ["acad", "microsoft word", "winword"], "show": ["ACAD", "Microsoft Word"]}
+    seat(sok, dara)
+    assert limit()["show"] == ["ACAD", "Google Chrome", "Microsoft Word"]
+    seat(sok, free)
+    assert limit() is None
+    seat(sok, dara, signin_mode="on")
+    assert limit() is None  # the sign-in screen is up
+    assert login(pc, "dara")["ok"]
+    assert limit()["show"] == ["Google Chrome"]
+    admin.put(f"/api/computer-users/{dara}", json={"username": "dara", "apps": ["VLC"]})
+    assert limit() is None and admin.get("/api/computer-users").json()["users"][0]["apps"] == ["VLC"]
+    for bad in ({"apps": []}, {"apps": [" "]}, {"apps": ["*"]}, {"apps": ["x" * 121]}):
+        assert admin.put(f"/api/computer-users/{dara}", json={"username": "dara", "apps_only": True, **bad}).status_code == 422
+    c = admin.get("/api/app-choices").json()
+    assert "Google Chrome" in c["catalog"] and c["seen"] == []

@@ -60,5 +60,11 @@
   "why_by_it": "由 IT 结束",
   "why_midnight": "新的一天",
   "why_lost": "连接丢失",
-  "why_not_here": "未分配到此机器"
+  "why_not_here": "未分配到此机器",
+  "apps": "应用",
+  "all_apps": "所有应用",
+  "only_these_apps": "仅限以下应用",
+  "only_these_apps_help": "其他应用会自动关闭。当此人用 CrossLab 登录时生效，或在分配给此人且无需登录的电脑上生效。需要 1.12 或更高版本的代理。",
+  "allowed_apps": "此人可使用的应用",
+  "allowed_apps_help": "从列表中选择，或输入程序文件名，例如 acad 或 photoshop*。文件管理、开始菜单和键盘始终可用。列表中没有浏览器时，支持表单无法打开。"
 }

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..models import AccessRule, CategoryRule, Device, SoftwarePolicy, UsbDevice
 from ..config import lan_ip
-from . import identify, locate, seats, settings, texts
+from . import apps, identify, locate, seats, settings, texts
 
 
 def matches(kind: str, pattern: str, value: str) -> bool:
@@ -71,6 +71,7 @@ def device_policy(db: Session, d: Device) -> dict:
         "scanner_ports": list(identify.PORTS) if d.ip == lan_ip() else [],
         "servers": locate.addresses(db),
         "signin": {"required": seats.required(db, d), "offline": settings.get(db, "signin").offline},
+        "only_apps": apps.limit(db, d),
         "language": general.language,
         "texts": texts.load(general.language, "agent"),
         "texts_version": texts.every("agent")[1],

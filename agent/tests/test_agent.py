@@ -179,7 +179,7 @@ def test_script_output_exit_code_and_timeout():
 def api(monkeypatch):
     monkeypatch.setattr(local, "PORT", 47699)
     events, tickets = [], []
-    agent = SimpleNamespace(seat=SimpleNamespace(view=dict, required=False), policy={"tracking": True, "idle_minutes": 10, "log_file_transfers": True, "rules": [rule("tiktok.com")]}, wake=threading.Event(),
+    agent = SimpleNamespace(limited=False, close_others=lambda pids: None, seat=SimpleNamespace(view=dict, required=False), policy={"tracking": True, "idle_minutes": 10, "log_file_transfers": True, "rules": [rule("tiktok.com")]}, wake=threading.Event(),
                             queue=SimpleNamespace(add=lambda *e: events.extend(e)), activity={}, events=events, tickets=tickets,
                             client=SimpleNamespace(post=lambda path, body: tickets.append(body) or {"id": 7}))
     agent.count_activity = lambda day, app, domain, s: agent.activity.__setitem__((app, domain), agent.activity.get((app, domain), 0) + s)
@@ -518,7 +518,7 @@ def seat(monkeypatch):
         if r is None:
             raise httpx.ConnectError("down")
         return r
-    a = SimpleNamespace(policy={"signin": {"required": True, "offline": "open"}}, enforce=True, client=SimpleNamespace(post=post), local=SimpleNamespace(has_session=True), tell_user=lambda k, **v: told.append((k, v)))
+    a = SimpleNamespace(policy={"signin": {"required": True, "offline": "open"}}, enforce=True, client=SimpleNamespace(post=post), local=SimpleNamespace(has_session=True), tell_user=lambda k, **v: told.append((k, v)), wake=threading.Event())
     s = signin.SignIn(a)
     s.fresh = False
     s.clock, s.sent, s.replies, s.told, s.make = clock, sent, replies, told, lambda: signin.SignIn(a)
@@ -721,7 +721,7 @@ def test_tray_app_is_started_when_missing_on_windows(monkeypatch):
     from types import SimpleNamespace
     from crosslab_agent import agent, service
     a, now, started = agent.Agent.__new__(agent.Agent), [1000.0], []
-    a.no_tray_since, a.tray_wait = 0.0, 20
+    a.no_tray_since, a.tray_wait, a.enforce, a.only = 0.0, 20, True, (None, 0.0)
     a.seat, a.local = SimpleNamespace(required=False), SimpleNamespace(has_session=False)
     people = [1]
     monkeypatch.setattr(agent, "SYSTEM", "windows")
@@ -1070,3 +1070,62 @@ def test_the_server_scanning_is_not_an_attack():
             w.syn(f"192.168.1.{i}", port)
         w.check()
         assert len(seen) == port - 445
+
+
+def test_only_assigned_apps_stay_open(monkeypatch):
+    from crosslab_agent import agent as mod
+    now, told, ended = [5000.0], [], []
+    names = {10: "WINWORD.EXE", 11: "steam.exe", 12: "explorer.exe", 13: "SearchHost.exe", 14: "old-game.exe", 15: "avservice.exe"}
+
+    class P:
+        def __init__(self, pid):
+            if pid not in names:
+                raise mod.psutil.NoSuchProcess(pid)
+            self.pid = pid
+        name = lambda self: names[self.pid]
+        create_time = lambda self: 100.0 if self.pid == 14 else 5001.0
+        terminate = lambda self: ended.append(self.pid)
+    monkeypatch.setattr(mod.psutil, "Process", P)
+    monkeypatch.setattr(mod.psutil, "wait_procs", lambda ps, t: (ps, []))
+    monkeypatch.setattr(mod, "of_a_person", lambda p: p.pid != 15)
+    monkeypatch.setattr(mod.time, "time", lambda: now[0])
+    a = SimpleNamespace(enforce=True, only=(None, 0.0), closed_at={}, policy={}, emit=lambda e: told.append(e["app"]), tell_user=lambda k, **v: told.append(k))
+    a.limited = True
+    step = lambda: mod.Agent.close_others(a, [*names, 99, "x", True, 0])
+    step()
+    assert ended == []  # no list
+    a.policy = {"only_apps": {"names": ["winword"], "show": ["Microsoft Word"]}}
+    mod.Agent._new_list(a)
+    mod.Agent._new_list(a)
+    assert told == ["apps_only"]
+    step()
+    assert ended == [11] and told[1:] == ["steam.exe", "app_not_assigned"]
+    now[0] += 61  # what was already open had a minute
+    step()
+    assert ended == [11] + sorted(ended[1:]) and set(ended[1:]) == {11, 14}
+    a.enforce = False
+    step()
+    assert len(ended) == 3
+
+
+def test_windows_are_listed_here():
+    from crosslab_agent import session
+    if session.SYSTEM == "macos":
+        assert all(isinstance(p, int) for p in session.windowed())
+
+
+def test_a_real_program_that_is_not_assigned_is_closed():
+    import subprocess
+    from crosslab_agent import agent as mod
+    p = subprocess.Popen(["sleep", "60"])  # the only one named below; nothing else on this computer is touched
+    try:
+        told = []
+        a = SimpleNamespace(enforce=True, only=({"names": ["sleep"], "show": []}, 0.0), closed_at={}, emit=told.append, tell_user=lambda k, **v: None)
+        mod.Agent.close_others(a, [p.pid])
+        assert p.poll() is None and not told
+        a.only = ({"names": ["winword"], "show": []}, 0.0)
+        mod.Agent.close_others(a, [p.pid])
+        p.wait(5)  # raises when it is still running
+        assert told == [{"kind": "app_blocked", "app": "sleep"}]
+    finally:
+        p.kill()

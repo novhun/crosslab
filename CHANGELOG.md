@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`)
 
 - _Add upcoming features or fixes here before running `./version.sh`._
 
+## [1.12.0] - 2026-12-25
+
+- Limit a computer user to chosen apps: every other app window is closed (`0011_user_apps`).
+
 ## [1.11.0] - 2026-12-25
 
 - Add device seating management (`0008_device_seating`).

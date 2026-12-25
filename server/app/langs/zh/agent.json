@@ -89,5 +89,7 @@
   "menu_update": "检查更新",
   "update_current": "已是最新版本（{v}）。",
   "update_started": "正在安装版本 {v}。CrossLab 将在约一分钟内自动重启。",
-  "update_by_it": "此 CrossLab 由 IT 负责更新。"
+  "update_by_it": "此 CrossLab 由 IT 负责更新。",
+  "apps_only": "您在此只能使用以下应用：{list}。请保存您的工作：其他已打开的应用将在 1 分钟后关闭。",
+  "app_not_assigned": "{app}：此应用不在您的列表中。如有需要，请联系 IT。"
 }

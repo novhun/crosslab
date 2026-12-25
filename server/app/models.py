@@ -442,6 +442,9 @@ class ComputerUser(Base):
     end_time: Mapped[str | None] = col(String(5))
     minutes_per_day: Mapped[int] = col(Integer, default=0)
     expires_on: Mapped[str | None] = col(String(10))
+    # Limited to these apps: names from services/apps.py or of program files.
+    apps_only: Mapped[bool] = col(Boolean, default=False, server_default="0")
+    apps: Mapped[list | None] = col(JSON)
     failed_logins: Mapped[int] = col(Integer, default=0)
     locked_until: Mapped[datetime | None] = col(DateTime)
     created_at: Mapped[datetime] = col(DateTime, default=now)

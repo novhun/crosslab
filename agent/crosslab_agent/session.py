@@ -46,6 +46,67 @@ def foreground_app() -> str:
         return ""
 
 
+def _windows_windows() -> set[int]:
+    import ctypes
+    from ctypes import wintypes
+    u, dwm = ctypes.WinDLL("user32"), ctypes.WinDLL("dwmapi")
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    u.EnumWindows.argtypes, u.EnumChildWindows.argtypes = [proc, wintypes.LPARAM], [wintypes.HWND, proc, wintypes.LPARAM]
+    u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    u.IsWindowVisible.argtypes = u.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    u.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    dwm.DwmGetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    found: set[int] = set()
+
+    def owner(h) -> int:
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        return pid.value
+
+    def each(h, _):
+        hidden = ctypes.c_int()
+        dwm.DwmGetWindowAttribute(h, 14, ctypes.byref(hidden), 4)  # DWMWA_CLOAKED: there, but not on the screen
+        if u.IsWindowVisible(h) and u.GetWindowTextLengthW(h) and not hidden.value:
+            pid, name = owner(h), ctypes.create_unicode_buffer(64)
+            found.add(pid)
+            u.GetClassNameW(h, name, 64)
+            if name.value == "ApplicationFrameWindow":  # the frame around a Store app; the app itself is inside
+                inside = proc(lambda c, _: found.add(owner(c)) or True)
+                u.EnumChildWindows(h, inside, 0)
+        return True
+    u.EnumWindows(proc(each), 0)
+    return found
+
+
+def _x11_windows() -> set[int]:
+    from Xlib import X, display
+    d = display.Display()
+    try:
+        root, out = d.screen().root, set()
+        listed = root.get_full_property(d.intern_atom("_NET_CLIENT_LIST"), X.AnyPropertyType)
+        for id in listed.value if listed else []:
+            try:
+                pid = d.create_resource_object("window", id).get_full_property(d.intern_atom("_NET_WM_PID"), X.AnyPropertyType)
+            except Exception:  # closed in the meantime
+                continue
+            if pid:
+                out.add(int(pid.value[0]))
+        return out
+    finally:
+        d.close()
+
+
+def windowed() -> list[int]:
+    """The programs that have a window. On Linux with Wayland only those that still use X11 can be seen."""
+    try:
+        if SYSTEM == "macos":
+            return [int(p) for p in re.findall(r'pid = (\d+)[^\n]* type="Foreground"', run(["lsappinfo", "list"], 5).stdout)]
+        return sorted(_windows_windows() if SYSTEM == "windows" else _x11_windows())
+    except Exception as e:
+        print(f"windows: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+        return []
+
+
 def window_title() -> str:
     try:
         if SYSTEM == "windows":
@@ -200,12 +261,13 @@ class Session:
         return r.raise_for_status().json()
 
     def loop(self) -> None:
-        tracking, titles = False, False
+        tracking, titles, limited = False, False, False
         while True:
             try:
                 app = foreground_app() if tracking else ""
-                r = self.call("/session/sync", {"app": app, "title": window_title() if titles else "", "idle": idle_seconds(), "user": self.user})
+                r = self.call("/session/sync", {"app": app, "title": window_title() if titles else "", "idle": idle_seconds(), "user": self.user, **({"windows": windowed()} if limited else {})})
                 self.connected, tracking, titles, self.org = True, r["tracking"], r.get("titles", False), r["org"]
+                limited = r.get("windows", False)
                 self.speak(r)
                 if r.get("version", VERSION) != VERSION and not self.watched_by:
                     self.start_again()
@@ -217,7 +279,7 @@ class Session:
                     threading.Thread(target=self.do, args=(a,), daemon=True).start()
             except (httpx.HTTPError, OSError):
                 self.connected = False
-            time.sleep(5)
+            time.sleep(2 if limited else 5)
 
     def speak(self, r: dict) -> None:
         now = r.get("texts"), r.get("language", "en"), r.get("languages", {})

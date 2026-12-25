@@ -164,6 +164,7 @@ class SignIn:
                 self.gone_since = 0.0
                 self._take(r["state"])
                 self.next_sync = time.monotonic() + 20
+                self.agent.wake.set()  # this person may have another list of apps
             elif action == "request" and r.get("ok") and self.person:
                 self.sync()
             return {k: r.get(k) for k in ("ok", "code", "at")}

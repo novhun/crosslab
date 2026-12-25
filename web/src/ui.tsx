@@ -72,7 +72,7 @@ export function Grid<T extends Row>({ search = true, extra, ...p }: TableProps<T
 }
 
 // ---------- forms ----------
-export type Field = { name: string; label: string; type?: "text" | "area" | "number" | "select" | "switch" | "time" | "days" | "department" | "password" | "code"; options?: string[] | { value: any; label: string }[]; required?: boolean; help?: string; initial?: any; min?: number; max?: number };
+export type Field = { name: string; label: string; type?: "text" | "area" | "number" | "select" | "switch" | "time" | "days" | "department" | "password" | "code" | "tags"; options?: string[] | { value: any; label: string }[]; required?: boolean; help?: string; initial?: any; min?: number; max?: number };
 export const DAY_NAMES = t("day_names").split(",");
 export const days = (v: string) => (v.split(",").length === 7 ? t("every_day") : v.split(",").map((d) => DAY_NAMES[+d]).join(" "));
 export const useDepartments = () => {
@@ -97,6 +97,7 @@ export function Fields({ fields }: { fields: Field[] }) {
     const input = {
       text: <Input />, password: <Input.Password autoComplete="new-password" />, area: <Input.TextArea rows={3} />, code: <Input.TextArea rows={10} spellCheck={false} style={{ fontFamily: "ui-monospace, Consolas, monospace" }} />,
       number: <InputNumber min={f.min} max={f.max} style={{ width: 160 }} />, switch: <Switch />, time: <TimeField />, days: <DaysField />, department: <DepartmentSelect />,
+      tags: <Select mode="tags" tokenSeparators={[","]} options={f.options?.map((o) => (typeof o === "string" ? { value: o, label: o } : o))} />,
       select: <Select options={f.options?.map((o) => (typeof o === "string" ? { value: o, label: label(o) } : o))} />,
     }[f.type ?? "text"];
     return (

@@ -9,6 +9,8 @@ EN = {
     "isolated": "This computer was cut off the network. Please contact IT.",
     "released": "The network is connected again.",
     "app_blocked": "{app}: this app is not allowed at this time.",
+    "apps_only": "Here you can use only these apps: {list}. Please save your work: other open apps close in 1 minute.",
+    "app_not_assigned": "{app}: this app is not on your list. Ask IT if you need it.",
     "shutdown_minutes": "This computer shuts down in {n} minutes. Please save your work.",
     "shutdown_seconds": "This computer will shut down in {n} seconds. Please save your work.",
     "restart_seconds": "This computer will restart in {n} seconds. Please save your work.",

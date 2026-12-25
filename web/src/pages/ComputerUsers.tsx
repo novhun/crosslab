@@ -16,6 +16,7 @@ export default function ComputerUsers() {
   const { data, isLoading } = useGet<Row>("/computer-users");
   const requests = useGet<Row[]>("/time-requests").data ?? [];
   const sessions = useGet<Row[]>("/seat-sessions");
+  const choices = useGet<Row>("/app-choices").data;
   const [row, setRow] = useState<Row | null>(null);
   const [give, setGive] = useState<Row | null>(null);
   const act = useAct();
@@ -30,6 +31,7 @@ export default function ComputerUsers() {
     { name: "minutes_per_day", label: t("minutes_per_day"), type: "number", min: 0, max: 1440, initial: 0, help: t("minutes_per_day_help") },
     { name: "days", label: t("days"), type: "days", initial: "0,1,2,3,4,5,6" }, { name: "start_time", label: t("from"), type: "time" }, { name: "end_time", label: t("until"), type: "time", help: t("hours_help") },
     { name: "expires_on", label: t("expires_on"), help: t("expires_help") }, { name: "is_active", label: t("active"), type: "switch", initial: true },
+    { name: "apps_only", label: t("only_these_apps"), type: "switch", initial: false, help: t("only_these_apps_help") }, { name: "apps", label: t("allowed_apps"), type: "tags", options: [...(choices?.catalog ?? []), ...(choices?.seen ?? [])], initial: [], help: t("allowed_apps_help") },
   ];
   const answer = (r: Row, n: number) => act.mutate({ path: `/time-requests/${r.id}`, body: { minutes: n }, ok: n ? t("time_given") : t("denied") });
   return (
@@ -42,6 +44,7 @@ export default function ComputerUsers() {
           { title: t("hours"), render: (_, r) => <>{days(r.days)}<br />{r.start_time || r.end_time ? `${r.start_time ?? "00:00"} – ${r.end_time ?? "24:00"}` : t("all_day")}</> },
           { title: t("used_today"), dataIndex: "used", sorter: (a, b) => a.used - b.used, render: (v, r) => `${minutes(v)}${r.minutes_per_day ? ` / ${minutes(r.minutes_per_day * 60 + r.extra)}` : ""}` },
           { title: t("left"), render: (_, r) => (r.why ? <Tag color="red">{WHY[r.why] ?? r.why}</Tag> : r.remaining == null ? t("no_limit") : minutes(r.remaining)) },
+          { title: t("apps"), dataIndex: "apps", render: (v, r) => (r.apps_only ? <Space size={4} wrap style={{ maxWidth: 260 }}>{v.map((a: string) => <Tag key={a} style={{ margin: 0 }}>{a}</Tag>)}</Space> : t("all_apps")) },
           { title: t("signed_in_at"), dataIndex: "device", render: (v, r) => (v ? <Link to={`/devices/${r.device_id}`}>{v}</Link> : "–") },
           ...(operator ? [{ key: "actions", align: "right" as const, fixed: "right" as const, render: (_: any, r: Row) => (
             <Space>

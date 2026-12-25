@@ -1,4 +1,4 @@
-# CrossLab 1.11.0 – Checklist
+# CrossLab 1.12.0 – Checklist
 
 - ✅ មាន និងមានតេស្ត
 - 🟡 មាន ប៉ុន្តែមិនទាន់សាកលើឧបករណ៍ពិត
@@ -29,6 +29,7 @@
 | ជ្រើសភាសា និងពិនិត្យ update ពី icon របស់ agent 🆕 | 🟡 | 5 ភាសា។ មិនទាន់សាក menu លើ Windows ពិត |
 | ម៉ាស៊ីនដែលបានលុប សុំភ្ជាប់វិញ 🆕 | 🟡 | Admin យល់ព្រមឬបដិសេធ។ សាកជាមួយ agent ពិតលើ Linux, មិនទាន់សាកលើ Windows និង macOS |
 | Desktop app installer 🆕 | 🟡 | `.exe`, `.dmg`, `.deb`, `.tar.gz` ដោយ `build.py`។ `.deb` សាកពេញលេញ, `.exe` និង `.dmg` មិនទាន់ដំឡើងលើម៉ាស៊ីនពិត |
+| កំណត់កម្មវិធីតាមអ្នកប្រើ 🆕 | 🟡 | ផ្នែក និងអ្នកប្រើ > កែ > «តែកម្មវិធីខាងក្រោម»។ មិនទាន់សាកលើ Windows ពិត |
 | Software Inventory & License | ✅ | កម្មវិធី និង License។ Icon ពិត 🆕 (macOS ✅, Windows និង Linux 🟡) |
 
 ## ៣. Productivity

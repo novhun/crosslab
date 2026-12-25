@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..db import after_commit, as_dict, get_db
 from ..models import ComputerUser, Department, Device, SeatSession, TimeRequest, User
 from ..security import admin, client_ip, operator, viewer
-from ..services import audit, seats, settings
+from ..services import apps, audit, seats, settings
 from ..services.hub import hub
 from .crud import Days, Time, _date
 
@@ -30,6 +30,17 @@ class ComputerUserIn(BaseModel):
     end_time: Time = None
     minutes_per_day: int = Field(0, ge=0, le=1440)
     expires_on: Annotated[str | None, AfterValidator(_date)] = None
+    apps_only: bool = False
+    apps: list[Annotated[str, Field(max_length=120)]] = Field([], max_length=200)
+
+    @model_validator(mode="after")
+    def _apps(self):
+        self.apps = list({a.lower(): a for x in self.apps if (a := x.strip())}.values())
+        if any(not a.strip("*?.[] ") for a in self.apps):
+            raise ValueError("Enter the name of an app; a * alone would allow everything")
+        if self.apps_only and not self.apps:
+            raise ValueError("Choose at least one app, or let this person use all apps")
+        return self
 
     @model_validator(mode="after")
     def _hours(self):
@@ -81,6 +92,11 @@ def _save(db: Session, request: Request, user: User, action: str, u: ComputerUse
     after_commit(db, hub.wake_all)
     db.commit()
     return as_dict(u, *HIDDEN)
+
+
+@router.get("/app-choices")
+def app_choices(_: User = Depends(viewer), db: Session = Depends(get_db)):
+    return apps.choices(db)
 
 
 @router.post("/computer-users")

@@ -89,5 +89,7 @@
   "menu_update": "Check for updates",
   "update_current": "You have the newest version ({v}).",
   "update_started": "Version {v} is being installed. CrossLab restarts by itself in about a minute.",
-  "update_by_it": "This copy of CrossLab is updated by IT."
+  "update_by_it": "This copy of CrossLab is updated by IT.",
+  "apps_only": "Here you can use only these apps: {list}. Please save your work: other open apps close in 1 minute.",
+  "app_not_assigned": "{app}: this app is not on your list. Ask IT if you need it."
 }
