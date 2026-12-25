@@ -8,10 +8,11 @@ import { Fields, Head, type Field } from "../ui";
 const t = page("settings");
 const LANGS = Object.entries(LANGUAGES).map(([value, label]) => ({ value, label }));
 
-export function Section({ name, title, values, fields, test, note }: { name: string; title: string; values: Row; fields: Field[]; test?: boolean; note?: string }) {
+export function Section({ name, title, values, fields, test, note }: { name: string; title: string; values: Row; fields: Field[] | ((v: Row) => Field[]); test?: boolean; note?: string }) {
   const act = useAct();
   const tester = useAct();
   const [form] = Form.useForm();
+  const typed: Row = { ...values, ...Form.useWatch([], form) };
   const save = (v: Row) => act.mutateAsync({ path: `/settings/${name}`, method: "PUT", body: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x === undefined ? null : x])) });
   // What is typed is saved first, so that the test is about what the person sees.
   const tryOut = async () => {
@@ -27,7 +28,7 @@ export function Section({ name, title, values, fields, test, note }: { name: str
       {note && <p style={{ color: "var(--muted)", marginTop: 0 }}>{note}</p>}
       {tester.error && <Alert type="error" showIcon style={{ marginBottom: 12 }} title={<span style={{ wordBreak: "break-all" }}>{tester.error.message}</span>} />}
       <Form form={form} layout="vertical" initialValues={values} onFinish={(v) => save(v).catch(() => null)}>
-        <Fields fields={fields} />
+        <Fields fields={typeof fields === "function" ? fields(typed) : fields} />
         <Space>
           <Button type="primary" htmlType="submit" loading={act.isPending}>{t("save")}</Button>
           {test && <Button loading={tester.isPending} onClick={tryOut}>{t("save_and_test")}</Button>}
@@ -39,6 +40,23 @@ export function Section({ name, title, values, fields, test, note }: { name: str
 
 const on: Field = { name: "enabled", label: t("settings_enabled"), type: "switch" };
 const allowed: Field = { name: "allowed_user_ids", label: t("user_ids_allowed_to_give_commands"), help: t("separated_by_commas_someone_not_on") };
+
+const ROUTERS = [["mikrotik", "MikroTik (RouterOS 7)"], ["omada", "TP-Link Omada"], ["unifi", "Ubiquiti UniFi"], ["meraki", "Cisco Meraki"], ["iosxe", "Cisco IOS XE (RESTCONF)"], ["snmp", "SNMP v2c"]].map(([value, label]) => ({ value, label }));
+
+/** Each maker asks for something else, under another name. */
+function routerFields({ kind }: Row): Field[] {
+  const is = (...k: string[]) => k.includes(kind);
+  return [
+    on,
+    { name: "kind", label: t("kind_of_router"), type: "select", options: ROUTERS, help: t(`router_${kind as "mikrotik" | "omada" | "unifi" | "meraki" | "iosxe" | "snmp"}`) },
+    { name: "url", label: is("omada", "unifi") ? t("address_of_the_controller") : t("address"), help: ({ mikrotik: "https://192.168.88.1", omada: "https://192.168.0.2:8043", unifi: "https://192.168.1.1", meraki: "https://api.meraki.com", iosxe: "https://192.168.1.1", snmp: "192.168.1.1" } as Record<string, string>)[kind] },
+    ...(is("mikrotik", "iosxe") ? [{ name: "username", label: "Username" }] : is("omada") ? [{ name: "username", label: "Client ID", help: t("omada_client_id_help") }] : []),
+    { name: "password", label: is("omada") ? "Client Secret / API Key" : is("unifi", "meraki") ? "API Key" : is("snmp") ? "Community" : "Password", type: "password" },
+    ...(is("omada", "unifi", "meraki") ? [{ name: "site", label: is("meraki") ? "Network ID" : "Site", help: is("meraki") ? t("meraki_network_help") : is("omada") ? "Default" : "default" }] : []),
+    ...(is("snmp", "meraki") ? [] : [{ name: "cert_sha256", label: t("certificate_sha_256"), help: t("press_save_and_test_to_see_it_and") }]),
+    ...(is("mikrotik") ? [{ name: "dns_filter", label: t("block_websites_in_the_routers_dns"), type: "switch" as const, help: t("only_websites_that_are_blocked_for") }] : []),
+  ];
+}
 
 export default function Settings() {
   const { data: s } = useGet<Row>("/settings", { refetchInterval: false });
@@ -62,8 +80,8 @@ export default function Settings() {
           <Section name="retention" title={t("keep_data_for_days")} values={s.retention} fields={[{ name: "metrics_days", label: t("health_data"), type: "number", min: 1 }, { name: "screenshots_days", label: t("screenshots"), type: "number", min: 1 }, { name: "activity_days", label: t("productivity"), type: "number", min: 1 }, { name: "history_days", label: t("detailed_history"), type: "number", min: 1 }, { name: "reports_days", label: t("reports"), type: "number", min: 1 }]} />
         </> },
         { key: "network", label: t("network_router"), children: <>
-          <Section name="network" title={t("device_discovery")} values={s.network} note={t("only_scan_networks_you_are")} fields={[{ name: "scan_enabled", label: t("scan_automatically"), type: "switch" }, { name: "scan_minutes", label: t("every_minutes"), type: "number", min: 1, max: 1440 }, { name: "subnets", label: t("networks_separated_by_commas"), help: t("such_as_192_168_1_0_24_empty_this") }, { name: "rogue_alerts", label: t("alert_about_new_devices"), type: "switch" }, { name: "block_unknown", label: t("block_new_devices_automatically"), type: "switch", help: t("careful_a_colleagues_new_phone_is") }]} />
-          <Section name="router" test title="MikroTik Router (RouterOS 7)" values={s.router} note={t("blocks_internet_access_limits")} fields={[on, { name: "url", label: t("address"), help: "https://192.168.88.1" }, { name: "username", label: "Username" }, { name: "password", label: "Password", type: "password" }, { name: "cert_sha256", label: t("certificate_sha_256"), help: t("press_save_and_test_to_see_it_and") }, { name: "dns_filter", label: t("block_websites_in_the_routers_dns"), type: "switch", help: t("only_websites_that_are_blocked_for") }]} />
+          <Section name="network" title={t("device_discovery")} values={s.network} note={t("only_scan_networks_you_are")} fields={[{ name: "scan_enabled", label: t("scan_automatically"), type: "switch" }, { name: "scan_minutes", label: t("every_minutes"), type: "number", min: 1, max: 1440 }, { name: "subnets", label: t("networks_separated_by_commas"), help: t("such_as_192_168_1_0_24_empty_this") }, { name: "server_addresses", label: t("server_addresses"), help: t("server_addresses_help") }, { name: "rogue_alerts", label: t("alert_about_new_devices"), type: "switch" }, { name: "block_unknown", label: t("block_new_devices_automatically"), type: "switch", help: t("careful_a_colleagues_new_phone_is") }]} />
+          <Section name="router" test title="Router" values={s.router} note={t("router_note")} fields={routerFields} />
         </> },
         { key: "monitoring", label: t("detailed_monitoring"), children: <>
           <Alert type="warning" showIcon style={{ marginBottom: 16, maxWidth: 760 }} title={t("tell_staff_in_writing_and_check")} description={t("the_agent_tells_each_person_once")} />

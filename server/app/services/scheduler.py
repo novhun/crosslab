@@ -7,10 +7,10 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 
-from ..config import config
+from ..config import config, lan_ip
 from ..db import SessionLocal, now
-from ..models import ActivityDay, ActivityLog, Command, Device, IdlePeriod, InstalledSoftware, MetricSample, PowerSchedule, Report, Screenshot, SeatSession, TimeRequest, SoftwareLicense, UserSession
-from . import anomaly, audit, bot, discovery, remote, reports, router, seats, settings, updates
+from ..models import ActivityDay, ActivityLog, Command, Device, IdlePeriod, InstalledSoftware, MetricSample, PowerSchedule, RejoinRequest, Report, Screenshot, SeatSession, TimeRequest, SoftwareLicense, UserSession
+from . import anomaly, audit, bot, discovery, locate, remote, reports, router, seats, settings, updates
 from .alerts import clear_alert, raise_alert
 from .commands import is_online, queue, wake_device
 from .policy import matches
@@ -77,6 +77,7 @@ def daily(db) -> None:
     old = (now() - timedelta(days=r.activity_days)).date().isoformat()
     db.execute(delete(ActivityDay).where(ActivityDay.day < old))
     db.execute(delete(IdlePeriod).where(IdlePeriod.day < old))
+    db.execute(delete(RejoinRequest).where(RejoinRequest.refused.is_(False), RejoinRequest.last_seen < now() - timedelta(days=30)))
     db.execute(delete(UserSession).where(UserSession.expires_at < now()))
     for s in db.scalars(select(Screenshot).where(Screenshot.at < now() - timedelta(days=r.screenshots_days))):
         config.path("screenshots", s.filename).unlink(missing_ok=True)
@@ -109,6 +110,7 @@ class Scheduler:
     def __init__(self):
         self.stop = threading.Event()
         self.last_daily = 0.0
+        self.address = ""
 
     def start(self):
         threading.Thread(target=self._loop, daemon=True, name="scheduler").start()
@@ -140,9 +142,17 @@ class Scheduler:
 
     def _slow_loop(self):
         """Work that takes seconds, kept apart so that power schedules stay on time."""
-        while not self.stop.wait(20):
+        while not self.stop.wait(20 if self.address else 3):
+            self._step(self._call_agents)
             self._step(lambda db: discovery.due(db) and discovery.scan(db))
             self._step(reports.scheduled)
+
+    def _call_agents(self, db):
+        """Another address than before: tell everyone. After a start only those who are missing, at their last address."""
+        ip = lan_ip()
+        if ip != self.address and not ip.startswith("127."):
+            locate.call(db, discovery.networks(settings.get(db, "network").subnets) if self.address else ())
+            self.address = ip
 
     def _loop(self):
         while not self.stop.wait(20 if self.last_daily else 3):

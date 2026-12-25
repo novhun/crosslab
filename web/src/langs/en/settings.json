@@ -42,7 +42,6 @@
   "alert_about_new_devices": "Alert about new devices",
   "block_new_devices_automatically": "Block new devices automatically (needs the router)",
   "careful_a_colleagues_new_phone_is": "Careful: a colleague's new phone is blocked too, until you unblock it.",
-  "blocks_internet_access_limits": "Blocks internet access, limits speed and blocks websites for devices without an agent. CrossLab only touches rules it made itself (comment starts with crosslab:). The README shows how to prepare the router.",
   "address": "Address",
   "certificate_sha_256": "Certificate SHA-256",
   "press_save_and_test_to_see_it_and": "Press Save and test to see it, and compare it on the router before entering it here",
@@ -102,5 +101,18 @@
   "allow_remote_screens": "Allow remote screens (IT and admins)",
   "ask_before_screen": "Ask the person before showing the screen",
   "ask_before_screen_help": "Off: they are only told. Use that for lab machines without a regular user, and tell people in writing.",
-  "require_2fa": "Require two-step sign-in for remote access"
+  "require_2fa": "Require two-step sign-in for remote access",
+  "server_addresses": "Other addresses of this server",
+  "server_addresses_help": "For agents in other networks: a VPN address, or a public name whose port is forwarded to this server, such as 10.8.0.1, crosslab.example.com:8443. Agents learn them while they are connected.",
+  "kind_of_router": "Kind of router",
+  "address_of_the_controller": "Address of the controller",
+  "omada_client_id_help": "Leave empty when you use an API key (controller 6.4 or later)",
+  "meraki_network_help": "Leave empty and press Save and test to see the networks this key can use",
+  "router_note": "Optional: scanning works without it. Turn it on to block devices without an agent. Home routers from an internet provider or a shop (Huawei, ZTE, TP-Link Archer, Tenda, D-Link, ASUS, Xiaomi) mostly have no interface for this.",
+  "router_mikrotik": "Shows, blocks and limits devices, and blocks websites. CrossLab only touches rules it made itself (comment starts with crosslab:).",
+  "router_omada": "Shows and blocks devices. Needs an Omada controller; create a Client credential there under Open API. Archer and Deco do not have this.",
+  "router_unifi": "Shows and blocks devices. Needs a UniFi OS console; create an API key there under Integrations.",
+  "router_meraki": "Shows and blocks devices, through Cisco's cloud. Create the API key in your Meraki profile.",
+  "router_iosxe": "Only shows devices. Switch on RESTCONF on the router first.",
+  "router_snmp": "Only shows devices. For business routers and switches of any maker: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE and others. Switch on SNMP v2c on the router, read only, and allow only this server: the community name is sent unencrypted."
 }

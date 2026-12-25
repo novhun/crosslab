@@ -82,5 +82,12 @@
   "seat_weak_password": "Hãy chọn mật khẩu khác có ít nhất 8 ký tự.",
   "seat_already_asked": "Bạn đã gửi yêu cầu. Vui lòng chờ trả lời.",
   "seat_too_many": "Hôm nay bạn đã yêu cầu quá nhiều lần.",
-  "seat_no_server": "Không kết nối được máy chủ. Vui lòng thử lại."
+  "seat_no_server": "Không kết nối được máy chủ. Vui lòng thử lại.",
+  "seat_not_here": "Bạn không được phân công dùng máy tính này. Hãy dùng máy của bạn hoặc hỏi IT.",
+  "language_name": "Tiếng Việt",
+  "menu_language": "Ngôn ngữ",
+  "menu_update": "Kiểm tra cập nhật",
+  "update_current": "Bạn đang dùng phiên bản mới nhất ({v}).",
+  "update_started": "Đang cài đặt phiên bản {v}. CrossLab sẽ tự khởi động lại sau khoảng một phút.",
+  "update_by_it": "Bản CrossLab này do bộ phận IT cập nhật."
 }

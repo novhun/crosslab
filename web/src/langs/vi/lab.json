@@ -45,5 +45,9 @@
   "other_commands": "Lệnh khác…",
   "console": "Bảng lệnh",
   "pick_a_command_or_type_help_click": "Chọn một lệnh hoặc gõ /help. Nhấn vào một máy trước để tự điền IP của máy đó.",
-  "command": "Lệnh"
+  "command": "Lệnh",
+  "assigned_to": "Giao cho",
+  "using_it_now": "Đang dùng",
+  "nobody_is_using_it": "Không có ai dùng",
+  "in_use": "Đang được dùng"
 }

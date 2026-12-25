@@ -48,5 +48,6 @@
   "never_cut_off_automatically": "ບໍ່ໃຫ້ຕັດເຄືອຂ່າຍອັດຕະໂນມັດ",
   "for_servers_or_backup_machines": "ສຳລັບເຊີບເວີ ຫຼື ເຄື່ອງສຳຮອງຂໍ້ມູນທີ່ອັບໂຫຼດຫຼາຍ",
   "the_person_at_the_machine_sees": "ຜູ້ທີ່ໃຊ້ເຄື່ອງຈະເຫັນຂໍ້ຄວາມນີ້, ແລະ ມັນຈະຖືກບັນທຶກ.",
-  "only_the_crosslab_server_stays": "ເຂົ້າເຖິງໄດ້ແຕ່ເຊີບເວີ CrossLab ເທົ່ານັ້ນ."
+  "only_the_crosslab_server_stays": "ເຂົ້າເຖິງໄດ້ແຕ່ເຊີບເວີ CrossLab ເທົ່ານັ້ນ.",
+  "users_and_sign_in": "ຜູ້ໃຊ້ ແລະ ການເຂົ້າສູ່ລະບົບ"
 }

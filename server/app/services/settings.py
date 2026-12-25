@@ -1,7 +1,9 @@
 import ipaddress
 import re
 
-from pydantic import BaseModel, Field, field_validator
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from ..models import Setting
@@ -101,8 +103,20 @@ class Network(BaseModel):
     scan_enabled: bool = False
     scan_minutes: int = Field(5, ge=1, le=1440)
     subnets: str = ""
+    server_addresses: str = ""  # where agents in other networks can reach this server: VPN, public name
     rogue_alerts: bool = True
     block_unknown: bool = False
+
+    @field_validator("server_addresses")
+    @classmethod
+    def _addresses(cls, v):
+        for a in ids(v):
+            m = re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9.-]{0,250}[A-Za-z0-9])?(?::(\d{1,5}))?", a)
+            if not m or m[2] and not 0 < int(m[2]) < 65536:
+                raise ValueError(f"{a} is not an address such as 10.8.0.1 or crosslab.example.com:8443")
+        if len(ids(v)) > 10:
+            raise ValueError("At most 10 addresses")
+        return v
 
     @field_validator("subnets")
     @classmethod
@@ -118,8 +132,10 @@ class Network(BaseModel):
 
 
 class Router(BaseModel):
-    """MikroTik RouterOS 7, over its REST API."""
+    """MikroTik by default; the others are in vendors.py. username, password and site mean what that maker calls them."""
     enabled: bool = False
+    kind: Literal["mikrotik", "omada", "unifi", "meraki", "iosxe", "snmp"] = "mikrotik"
+    site: str = Field("", pattern=r"^[\w .\-]{0,100}$")
     url: str = ""
     username: str = ""
     password: str = ""
@@ -129,10 +145,19 @@ class Router(BaseModel):
     @field_validator("url")
     @classmethod
     def _url(cls, v):
-        v = v.strip().rstrip("/")
-        if v and not re.fullmatch(r"https://[A-Za-z0-9.\-]+(:\d+)?", v):
+        return v.strip().rstrip("/")
+
+    @model_validator(mode="after")
+    def _address(self):
+        if self.kind == "meraki" and not self.url:
+            self.url = "https://api.meraki.com"
+        if self.kind == "snmp" and self.url:
+            self.url = "snmp://" + self.url.split("://")[-1]
+            if not re.fullmatch(r"snmp://[A-Za-z0-9.\-]+(:\d{1,5})?", self.url):
+                raise ValueError("Use an address such as 192.168.1.1")
+        elif self.url and not re.fullmatch(r"https://[A-Za-z0-9.\-]+(:\d{1,5})?", self.url):
             raise ValueError("Use an address such as https://192.168.88.1")
-        return v
+        return self
 
     @field_validator("cert_sha256")
     @classmethod

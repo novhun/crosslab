@@ -20,6 +20,9 @@ GOOD, PENDING, SELF_ALIVE = DATA / "good.zip", DATA / "update.pending", DATA / "
 INSTALLED = Path(__file__).resolve().parent == APP.resolve()
 RESTART_CODE = 42
 _reported_at = 0.0
+_silent = 0
+# Started by the agent in place of one that was killed. It leaves again once the operating system runs one.
+SPARE = os.environ.get("CROSSLAB_SPARE") == "1"
 
 
 def pack() -> bytes:
@@ -89,25 +92,27 @@ def pid_running(pid: int) -> bool:
         return True
 
 
-def spawn(role: str) -> subprocess.Popen:
+def spawn(role: str, **more) -> subprocess.Popen:
     kw = {"creationflags": 0x08000000 | 0x200} if SYSTEM == "windows" else {"start_new_session": True}
     log = open(DATA / f"{role}.log", "ab")
     if log.tell() > 5_000_000:
         log.truncate(0)
-    env = {**os.environ, "PYTHONPATH": str(HOME / "app"), "CROSSLAB_AGENT_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {**os.environ, "PYTHONPATH": str(HOME / "app"), "CROSSLAB_AGENT_HOME": str(HOME), "PYTHONDONTWRITEBYTECODE": "1", "CROSSLAB_SPARE": "0", **more}
     return subprocess.Popen([sys.executable, "-m", "crosslab_agent", role], stdout=log, stderr=log, stdin=subprocess.DEVNULL, cwd=str(HOME), env=env, **kw)
 
 
 def check_watchdog(emit) -> None:
     """The agent watches back: whoever kills the watchdog gets it back too."""
-    global _reported_at
+    global _reported_at, _silent
     if not INSTALLED or not SELF_ALIVE.exists():
         return
     pid, age = alive(SELF_ALIVE)
-    if (age > 30 or not pid_running(pid)) and time.time() - _reported_at > 60:
+    # After the computer slept, the last sign of life is old although nothing is wrong: give it time to show a new one.
+    _silent = _silent + 1 if age > 30 else 0
+    if (_silent > 4 or not pid_running(pid)) and time.time() - _reported_at > 60:
         _reported_at = time.time()
         emit({"kind": "tamper", "detail": "The watchdog was stopped; it has been started again"})
-        spawn("watchdog")
+        spawn("watchdog", CROSSLAB_SPARE="1")
 
 
 class Watchdog:
@@ -157,8 +162,13 @@ class Watchdog:
         have = {p.name: p.read_bytes() for p in APP.glob("*.py")} if APP.exists() else {}
         return want == have
 
+    def other(self) -> bool:
+        """Is there another watchdog that this one has to make room for? Two would undo each other's updates."""
+        pid, age = alive(SELF_ALIVE)
+        return age < 15 and pid != os.getpid() and pid_running(pid) and (SPARE or not read_json(SELF_ALIVE, {}).get("spare"))
+
     def step(self) -> None:
-        write(SELF_ALIVE, json.dumps({"pid": os.getpid(), "at": time.time()}))
+        write(SELF_ALIVE, json.dumps({"pid": os.getpid(), "at": time.time(), "spare": SPARE}))
         if GOOD.exists() and not PENDING.exists():
             fresh = GOOD.read_bytes()
             if fresh != self.good:
@@ -191,8 +201,7 @@ class Watchdog:
         self.start()
 
     def run(self) -> int:
-        pid, age = alive(SELF_ALIVE)
-        if age < 15 and pid != os.getpid() and pid_running(pid):
+        if self.other():
             return 0  # one is enough
 
         def stop(*_):
@@ -202,6 +211,8 @@ class Watchdog:
         self.start()
         last = time.time()
         while not self.stopping:
+            if SPARE and self.other():
+                return 0  # the agent goes on; the other one looks after it
             if time.time() - last > 60:  # the machine was asleep: old signs of life mean nothing
                 self.started = time.time()
             last = time.time()

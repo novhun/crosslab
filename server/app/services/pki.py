@@ -3,6 +3,7 @@ import base64
 import hashlib
 import ipaddress
 import socket
+import threading
 from datetime import datetime, timedelta, timezone
 
 from cryptography import x509
@@ -64,8 +65,16 @@ def _with_aki(builder, ca_cert):
     return builder.add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_cert.public_key()), critical=False)
 
 
+_issuing = threading.Lock()
+
+
 def server_cert() -> tuple[str, str]:
     """(cert path, key path). Reissued when the server's addresses change or expiry is near."""
+    with _issuing:
+        return _server_cert()
+
+
+def _server_cert() -> tuple[str, str]:
     names = {"localhost", "127.0.0.1", lan_ip(), socket.gethostname()} | ({config.public_host} if config.public_host else set())
     crt_path, key_path = config.path("pki", "server.crt"), config.path("pki", "server.key")
     ca_key, ca_cert = ca()

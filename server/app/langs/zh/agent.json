@@ -82,5 +82,12 @@
   "seat_weak_password": "请选择另一个至少 8 个字符的密码。",
   "seat_already_asked": "您已提交申请，请等待答复。",
   "seat_too_many": "您今天申请的次数过多。",
-  "seat_no_server": "无法连接服务器，请重试。"
+  "seat_no_server": "无法连接服务器，请重试。",
+  "seat_not_here": "您未被分配使用此电脑。请使用您自己的电脑或联系 IT。",
+  "language_name": "中文",
+  "menu_language": "语言",
+  "menu_update": "检查更新",
+  "update_current": "已是最新版本（{v}）。",
+  "update_started": "正在安装版本 {v}。CrossLab 将在约一分钟内自动重启。",
+  "update_by_it": "此 CrossLab 由 IT 负责更新。"
 }

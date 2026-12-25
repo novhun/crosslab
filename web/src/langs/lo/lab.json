@@ -45,5 +45,9 @@
   "other_commands": "ຄຳສັ່ງອື່ນ…",
   "console": "ແຜງຄຳສັ່ງ",
   "pick_a_command_or_type_help_click": "ເລືອກຄຳສັ່ງ ຫຼື ພິມ /help. ກົດໃສ່ເຄື່ອງກ່ອນ ເພື່ອໃຫ້ຕື່ມ IP ໃຫ້ອັດຕະໂນມັດ.",
-  "command": "ຄຳສັ່ງ"
+  "command": "ຄຳສັ່ງ",
+  "assigned_to": "ມອບໝາຍໃຫ້",
+  "using_it_now": "ກຳລັງໃຊ້",
+  "nobody_is_using_it": "ບໍ່ມີໃຜໃຊ້",
+  "in_use": "ມີຄົນໃຊ້"
 }

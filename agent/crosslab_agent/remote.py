@@ -202,6 +202,13 @@ def _session(agent, payload: dict) -> None:
     kind, id = payload["kind"], str(payload["session"])
     with agent.client.websocket(f"/remote/{id}") as ws:
         refuse = None
+        if kind == "screen" and not agent.local.has_session and SYSTEM == "windows":
+            from .service import start_session
+            start_session()
+            for _ in range(50):
+                if agent.local.has_session:
+                    break
+                time.sleep(0.5)
         if kind == "terminal" and not agent.enforce:
             refuse = "This machine only observes and does not allow a terminal"
         elif kind == "screen" and not agent.local.has_session:

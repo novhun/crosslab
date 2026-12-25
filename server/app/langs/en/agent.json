@@ -82,5 +82,12 @@
   "seat_weak_password": "Choose a different password with at least 8 characters.",
   "seat_already_asked": "You have already asked. Please wait for the answer.",
   "seat_too_many": "You have asked too often today.",
-  "seat_no_server": "The server cannot be reached. Please try again."
+  "seat_no_server": "The server cannot be reached. Please try again.",
+  "seat_not_here": "You are not assigned to this computer. Please use your own, or ask IT.",
+  "language_name": "English",
+  "menu_language": "Language",
+  "menu_update": "Check for updates",
+  "update_current": "You have the newest version ({v}).",
+  "update_started": "Version {v} is being installed. CrossLab restarts by itself in about a minute.",
+  "update_by_it": "This copy of CrossLab is updated by IT."
 }

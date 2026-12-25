@@ -84,18 +84,40 @@ $b = @(Get-Disk | Where-Object { $_.BusType -eq 'USB' -and $_.Path -notlike '*us
 ConvertTo-Json @($a + $b) -Depth 4 -Compress"""
 
 
-class WindowsLister:
-    """PowerShell is slow to start, so it only runs when the set of drives changed, or every 30 seconds."""
+def windows_signs() -> tuple:
+    """Costs nothing to read and changes when a drive comes or goes: the drive letters, and what Windows lists under
+    its two drivers for USB storage."""
+    import ctypes
+    import winreg
+    out = [ctypes.windll.kernel32.GetLogicalDrives()]
+    for driver in ("USBSTOR", "UASPStor"):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"SYSTEM\CurrentControlSet\Services\{driver}\Enum") as k:
+                out.append(tuple(winreg.EnumValue(k, i)[:2] for i in range(winreg.QueryInfoKey(k)[1])))
+        except OSError:
+            out.append(())
+    return tuple(out)
 
-    def __init__(self):
-        self.mask, self.at, self.last = None, 0.0, []
+
+class WindowsLister:
+    """The full list takes PowerShell seconds, on a slow machine minutes. So it is only made when something changed,
+    and every ten minutes to be sure."""
+
+    def __init__(self, signs=windows_signs, ask=lambda: powershell(WIN, 120)):
+        self.signs, self.ask = signs, ask
+        self.seen, self.next, self.fails, self.last = None, 0.0, 0, []
 
     def __call__(self) -> list[dict]:
-        import ctypes
-        mask = ctypes.windll.kernel32.GetLogicalDrives()
-        if mask != self.mask or time.time() - self.at > 30:
-            self.last = [{**d, "mounts": as_list(d.get("mounts"))} for d in as_list(powershell(WIN))]
-            self.mask, self.at = mask, time.time()
+        signs, now = self.signs(), time.time()
+        if signs == self.seen and now < self.next:
+            return self.last
+        found = self.ask()
+        if found is None:  # too slow or failed: what was known still counts, and an empty answer would mean "all unplugged"
+            self.fails += 1
+            self.seen, self.next = signs, time.time() + min(600, 30 * 2 ** self.fails)
+            return self.last
+        self.last = [{**d, "mounts": as_list(d.get("mounts"))} for d in as_list(found)]
+        self.seen, self.next, self.fails = signs, time.time() + 600, 0
         return self.last
 
 

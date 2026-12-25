@@ -47,12 +47,24 @@ def write(path: Path, data: str | bytes, mode=0o600) -> None:
         f.write(data.encode() if isinstance(data, str) else data)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, path)
+    _patient(lambda: os.replace(tmp, path))
+
+
+def _patient(fn):
+    """Windows refuses to replace a file that another process is reading, and to read one being replaced. It is over in a moment."""
+    for wait in (0.02, 0.05, 0.1, 0.2, 0.5, 1):
+        try:
+            return fn()
+        except PermissionError:
+            if SYSTEM != "windows":
+                raise
+            time.sleep(wait)
+    return fn()
 
 
 def read_json(path: Path, default):
     try:
-        return json.loads(path.read_text())
+        return json.loads(_patient(path.read_text))
     except (OSError, ValueError):
         return default
 
@@ -63,12 +75,17 @@ def run(cmd: list[str], timeout=60, **kw) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout, **kw)
 
 
+# Several at once make a small machine crawl, and then all of them run out of time.
+_shells = threading.Semaphore(2)
+
+
 def powershell(script: str, timeout=60):
-    """Runs a PowerShell snippet and parses its JSON output; None when it fails."""
-    r = run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], timeout)
+    """Runs a PowerShell snippet and parses its JSON output; None when it fails or takes too long."""
     try:
+        with _shells:
+            r = run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script], timeout)
         return json.loads(r.stdout) if r.stdout.strip() else None
-    except ValueError:
+    except (ValueError, OSError, subprocess.TimeoutExpired):
         return None
 
 

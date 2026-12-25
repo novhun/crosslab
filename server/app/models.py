@@ -2,7 +2,7 @@ import time
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint, true
 from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.orm import Mapped, mapped_column as col, relationship
 
@@ -96,6 +96,11 @@ class Device(Base):
     isolate_reason: Mapped[str] = col(String(255), default="")
     auto_isolate_exempt: Mapped[bool] = col(Boolean, default=False)
     enforcing: Mapped[bool] = col(Boolean, default=False)
+    # Must people sign in here with a computer user? default: as set for the company; on / off: this machine always or never.
+    signin_mode: Mapped[str] = col(String(10), default="default", server_default="default")
+    # With people assigned, nobody else may sign in.
+    only_assigned: Mapped[bool] = col(Boolean, default=True, server_default=true())
+    os_user: Mapped[str] = col(String(120), default="", server_default="")
     hardware: Mapped[dict | None] = col(JSON)
     metrics: Mapped[dict | None] = col(JSON)
     enrolled_at: Mapped[datetime] = col(DateTime, default=now)
@@ -122,6 +127,9 @@ class NetworkHost(Base):
     block_reason: Mapped[str] = col(String(255), default="")
     limit_down: Mapped[int] = col(Integer, default=0)
     limit_up: Mapped[int] = col(Integer, default=0)
+    kind: Mapped[str] = col(String(20), default="", server_default="")     # router, printer, phone...
+    ports: Mapped[str] = col(String(255), default="", server_default="")   # open services: 22,80
+    checked_at: Mapped[datetime | None] = col(DateTime)                    # when kind and ports were looked at
     first_seen: Mapped[datetime] = col(DateTime, default=now)
     last_seen: Mapped[datetime] = col(DateTime, default=now)
 
@@ -179,6 +187,22 @@ class InstalledSoftware(Base):
     version: Mapped[str] = col(String(120), default="")
     publisher: Mapped[str] = col(String(255), default="")
     first_seen: Mapped[datetime] = col(DateTime, default=now)
+
+
+class RejoinRequest(Base):
+    """A computer whose agent is still installed, but which was deleted here. Its certificate proves that it was once ours."""
+    __tablename__ = "rejoin_requests"
+    id: Mapped[int] = pk()
+    cert_fingerprint: Mapped[str] = col(String(64), unique=True)
+    device_id: Mapped[str] = col(String(32))
+    key_hash: Mapped[str] = col(String(64))
+    hostname: Mapped[str] = col(String(255), default="")
+    os: Mapped[str] = col(String(40), default="")
+    os_version: Mapped[str] = col(String(255), default="")
+    ip: Mapped[str] = col(String(64), default="")
+    refused: Mapped[bool] = col(Boolean, default=False)  # kept, so that it is not asked again
+    first_seen: Mapped[datetime] = col(DateTime, default=now)
+    last_seen: Mapped[datetime] = col(DateTime, default=now)
 
 
 class AppIcon(Base):
@@ -425,6 +449,15 @@ class ComputerUser(Base):
 
 def computer_user_fk():
     return col(Integer, ForeignKey("computer_users.id", ondelete="CASCADE"), index=True)
+
+
+class DeviceUser(Base):
+    """People assigned to a machine."""
+    __tablename__ = "device_users"
+    __table_args__ = (UniqueConstraint("device_id", "user_id", name="uq_device_users_pair"),)
+    id: Mapped[int] = pk()
+    device_id: Mapped[str] = device_fk()
+    user_id: Mapped[int] = computer_user_fk()
 
 
 class SeatSession(Base):

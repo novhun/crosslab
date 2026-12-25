@@ -1,11 +1,12 @@
-import { DownloadOutlined, PlusOutlined } from "@ant-design/icons";
-import { Alert, Badge as Dot, Button, Checkbox, Form, InputNumber, Modal, Progress, QRCode, Select, Space, Tabs, Tag, Typography } from "antd";
+import { DownloadOutlined, EditOutlined, LockOutlined, PlusOutlined, RadarChartOutlined, UnlockOutlined, UserOutlined } from "@ant-design/icons";
+import { Alert, App, Badge as Dot, Button, Checkbox, Form, InputNumber, Modal, Popconfirm, Progress, QRCode, Select, Space, Tabs, Tag, Typography } from "antd";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useAct, useGet, when, type Row } from "../lib";
+import { bytes, useAct, useGet, when, type Row } from "../lib";
 import { DepartmentSelect, Grid, Head, useCan } from "../ui";
 import { page } from "../i18n";
 import { JobModal } from "./Jobs";
+import { People, SeatingModal } from "./Seating";
 
 const t = page("devices");
 
@@ -16,18 +17,33 @@ export default function Devices() {
   const [params, setParams] = useSearchParams();
   const [picked, setPicked] = useState<string[]>([]);
   const [job, setJob] = useState(false);
+  const [seating, setSeating] = useState<Row[] | null>(null);
   const [dept, setDept] = useState<number | null>(null);
   const [state, setState] = useState<string>();
   const admin = useCan("admin");
   const operator = useCan("operator");
+  const act = useAct();
+  const { modal } = App.useApp();
+  const find = async () => {
+    const r = await act.mutateAsync({ path: "/devices/find", ok: () => "" }).catch(() => null);
+    if (!r || r.asking) return;  // shown on the page
+    if (!data?.some((d) => d.kind === "agent" && !d.revoked)) return void modal.info({ title: t("list_empty"), content: t("list_empty_help") });
+    const back = r.reconnected.length > 0 && <p>{t("machines_back", { n: r.reconnected.length, names: r.reconnected.join(", ") })}</p>;
+    if (!r.missing.length) modal.success({ title: t("all_connected"), content: back });
+    else modal.info({ title: back ? t("find_missing") : t("none_answered"), content: <>{back}<p>Offline: {r.missing.join(", ")}</p><p>{t("none_answered_help")}</p></> });
+  };
   const rows = data?.filter((d) => (!dept || d.department_id === dept) && (!state || (state === "online" ? d.online : state === "offline" ? !d.online : d.isolated)));
+  const computers = (data ?? []).filter((d) => picked.includes(d.id) && d.kind === "agent");
   const pct = (v?: number) => (v == null ? "–" : <Progress percent={Math.round(v)} size="small" status={v > 90 ? "exception" : "normal"} style={{ width: 110, margin: 0 }} />);
   return (
     <>
       <Head title={t("machines")}>
         {operator && picked.length > 0 && <Button onClick={() => setJob(true)}>{t("run_on_machines", { n: picked.length })}</Button>}
+        {admin && picked.length > 0 && <Button icon={<UserOutlined />} disabled={!computers.length} onClick={() => setSeating(computers)}>{t("users_and_sign_in")}</Button>}
+        {operator && <Button icon={<RadarChartOutlined />} loading={act.isPending} onClick={find}>{t("find_missing")}</Button>}
         {admin && <Button type="primary" icon={<PlusOutlined />} onClick={() => setParams({ add: "1" })}>{t("add_machines")}</Button>}
       </Head>
+      {admin && <Rejoin />}
       <Grid loading={isLoading} dataSource={rows} rowSelection={operator ? { selectedRowKeys: picked, onChange: (k) => setPicked(k as string[]) } : undefined}
         extra={<><DepartmentSelect value={dept} onChange={setDept} /><Select allowClear placeholder={t("status")} style={{ width: 170 }} value={state} onChange={setState} options={[{ value: "online", label: "Online" }, { value: "offline", label: "Offline" }, { value: "isolated", label: t("isolated") }]} /></>}
         columns={[
@@ -36,14 +52,51 @@ export default function Devices() {
           { title: "IP", dataIndex: "ip" },
           { title: t("system"), render: (_, d) => `${d.os} ${d.os_version}` },
           { title: t("department"), dataIndex: "department", render: (v) => v ?? "–" },
-          { title: t("user"), dataIndex: "assigned_user", render: (v) => v || "–" },
+          { title: t("user"), key: "people", render: (_, d) => <Space><People d={d} />{admin && d.kind === "agent" && <Button size="small" type="text" icon={<EditOutlined />} aria-label={`${t("users_and_sign_in")}: ${d.name}`} onClick={() => setSeating([d])} />}</Space> },
+          { title: "Login", key: "signin", render: (_, d) => (d.kind !== "agent" ? "–" : d.signin ? <LockOutlined title={t("signin_on")} style={{ color: "var(--s1)" }} /> : <UnlockOutlined title={t("signin_off")} style={{ opacity: 0.45 }} />) },
           { title: "CPU", render: (_, d) => pct(d.metrics?.cpu) },
           { title: "RAM", render: (_, d) => pct(d.metrics?.mem) },
           { title: "Disk", render: (_, d) => pct(d.metrics?.disks?.length ? Math.max(...d.metrics.disks.map((x: Row) => x.percent)) : undefined) },
           { title: t("last_seen"), dataIndex: "last_seen", render: when, sorter: (a, b) => (a.last_seen ?? "").localeCompare(b.last_seen ?? "") },
         ]} />
       {job && <JobModal deviceIds={picked} onClose={() => { setJob(false); setPicked([]); }} />}
+      {seating && <SeatingModal devices={seating} onClose={() => setSeating(null)} />}
       {params.get("add") && admin && <AddMachines onClose={() => setParams({})} />}
+    </>
+  );
+}
+
+/** Deleted here, but the agent is still installed there and asks to come back. */
+function Rejoin() {
+  const { data } = useGet<Row[]>("/rejoin-requests");
+  const act = useAct();
+  if (!data?.length) return null;
+  return (
+    <Alert type="info" showIcon style={{ marginBottom: 16 }} title={t("asking_to_come_back")} description={<>
+      <p>{t("asking_to_come_back_help")}</p>
+      {data.map((r) => (
+        <Space key={r.id} wrap style={{ display: "flex", marginTop: 8 }}>
+          <b>{r.hostname}</b><span>{r.ip}</span><span>{r.os} {r.os_version}</span><Typography.Text type="secondary">{when(r.last_seen)}</Typography.Text>
+          <Button size="small" type="primary" disabled={act.isPending} onClick={() => act.mutate({ path: `/rejoin-requests/${r.id}/accept`, ok: t("back_within_a_minute") })}>{t("connect_again")}</Button>
+          <Popconfirm title={t("refuse_this_machine")} description={t("refuse_this_machine_help")} onConfirm={() => act.mutate({ path: `/rejoin-requests/${r.id}`, method: "DELETE" })}><Button size="small" danger disabled={act.isPending}>{t("refuse")}</Button></Popconfirm>
+        </Space>))}
+    </>} />
+  );
+}
+
+const SYSTEMS: Record<string, string> = { windows: "Windows", macos: "macOS", linux: "Linux" };
+const CHIPS: Record<string, string> = { "macos-arm64": "Apple silicon", "macos-x64": "Intel" };
+
+function DesktopApps({ code }: { code: string }) {
+  const { data } = useGet<Row[]>("/desktop-apps");
+  if (data && !data.length) return <Alert type="info" showIcon title={t("no_desktop_apps")} />;
+  return (
+    <>
+      <p>{t("desktop_app_help")}</p>
+      <Space wrap>{data?.map((a) => <Button key={a.name} icon={<DownloadOutlined />} href={`/api/desktop-apps/${a.name}`} title={a.name}>{SYSTEMS[a.os]} {CHIPS[`${a.os}-${a.arch}`] ?? a.arch} .{a.name.split(/-\w+\./).pop()} · {bytes(a.size)}</Button>)}</Space>
+      <h4>{t("connection_code")}</h4>
+      <Typography.Paragraph copyable={{ text: code }}><pre className="output">{code}</pre></Typography.Paragraph>
+      <Typography.Text type="secondary">{t("desktop_app_unsigned")}</Typography.Text>
     </>
   );
 }
@@ -78,6 +131,7 @@ function AddMachines({ onClose }: { onClose: () => void }) {
           <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={t("this_code_is_shown_only_once")} />
           <Checkbox checked={observe} onChange={(e) => setObserve(e.target.checked)}>{t("observe_only_never_block_or_change")}</Checkbox>
           <Tabs items={[
+            { key: "app", label: t("desktop_app"), children: <DesktopApps code={made.args + flag} /> },
             { key: "win", label: "Windows", children: <><p>{t("windows_10_11_and_server_2019_or")}</p><Cmd text={observe ? made.commands.windows.replace(`-Token ${made.token}`, `-Token ${made.token} -NoEnforce`) : made.commands.windows} /></> },
             { key: "mac", label: "macOS", children: <><p>{t("macos_11_or_newer_apple_silicon")}</p><Cmd text={made.commands.unix + flag} /></> },
             { key: "linux", label: "Linux", children: <><p>Ubuntu, Debian, Mint, Fedora, RHEL, Rocky, openSUSE, Arch, Alpine, Raspberry Pi OS</p><Cmd text={made.commands.unix + flag} /><p>{t("without_curl")}</p><Cmd text={made.commands.unix_wget + flag} /></> },

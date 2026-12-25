@@ -7,6 +7,8 @@ export type State = "ok" | "warning" | "critical" | "blocked" | "offline";
 export type Item = {
   id: string; kind: "pc" | "server" | "device"; zone: string; name: string; sub: string; state: State; online: boolean;
   cpu?: number; mem?: number; disk?: number; temp?: number | null; rate: number; score?: number | null;
+  /** Who is there right now; the figure on the chair is only drawn for a real person. */
+  person?: string;
 };
 export type Layer = "traffic" | "heat" | "score" | "labels";
 type Zone = { key: string; x: number; z: number; w: number; d: number };
@@ -103,7 +105,7 @@ function drawRack(c: CanvasRenderingContext2D, i: Item) {
   }
 }
 
-function sprite(title: string, sub: string, color: string, width: number) {
+function sprite(title: string, sub: string, color: string, width: number, strong = false) {
   const { tex } = canvasTexture(512, 120, (c) => {
     c.fillStyle = "rgba(7,11,18,.86)";
     c.strokeStyle = color;
@@ -115,11 +117,12 @@ function sprite(title: string, sub: string, color: string, width: number) {
     c.textAlign = "center";
     c.fillStyle = "#f8fafc";
     let size = 38;
+    if (strong) size = 32;
     do c.font = `700 ${size}px ${FONT}`; while (c.measureText(title).width > 470 && (size -= 2) > 18);
-    c.fillText(title, 256, sub ? 56 : 74);
-    c.fillStyle = "#cbd5e1";
-    c.font = `500 24px ${FONT}`;
-    c.fillText(sub, 256, 96, 470);
+    c.fillText(title, 256, strong ? 46 : sub ? 56 : 74);
+    c.fillStyle = strong ? "#6ee7b7" : "#cbd5e1";
+    c.font = strong ? `700 36px ${FONT}` : `500 24px ${FONT}`;
+    c.fillText(sub, 256, strong ? 94 : 96, 470);
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
   s.scale.set(width, (width * 120) / 512, 1);
@@ -434,7 +437,7 @@ export class LabScene {
   }
 
   private sign(i: Item) {
-    return sprite(i.name, i.sub, COLORS[i.state], 2.5);
+    return sprite(i.name, i.person ? `👤 ${i.person}` : i.sub, COLORS[i.state], 2.5, !!i.person);
   }
 
   private refresh(n: Node, i: Item) {
@@ -450,7 +453,7 @@ export class LabScene {
       }
       n.screen.tex.needsUpdate = true;
     }
-    if (before.state !== i.state || before.sub !== i.sub) {
+    if (before.state !== i.state || before.sub !== i.sub || before.person !== i.person) {
       const fresh = this.sign(i);
       fresh.position.copy(n.label.position);
       n.label.material.map?.dispose();
@@ -458,8 +461,8 @@ export class LabScene {
       n.group.remove(n.label);
       n.group.add((n.label = fresh));
     }
-    if (n.person && n.person.visible !== i.online) {
-      n.person.visible = i.online;
+    if (n.person && n.person.visible !== !!i.person) {
+      n.person.visible = !!i.person;
       this.renderer.shadowMap.needsUpdate = true;
     }
     if (n.heat) {

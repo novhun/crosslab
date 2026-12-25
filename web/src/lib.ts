@@ -36,10 +36,11 @@ export function useAct() {
   const { message } = App.useApp();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (a: { path: string; method?: string; body?: unknown; ok?: string }) => api(a.path, a.method ?? "POST", a.body),
+    mutationFn: (a: { path: string; method?: string; body?: unknown; ok?: string | ((r: any) => string) }) => api(a.path, a.method ?? "POST", a.body),
     onSuccess: (_, a) => {
       client.invalidateQueries();
-      message.success(_?.detail ?? a.ok ?? t("saved"));
+      const text = typeof a.ok === "function" ? a.ok(_) : _?.detail ?? a.ok ?? t("saved");
+      if (text) message.success(text);
     },
     onError: (e) => message.error(e.message, 6),
   });

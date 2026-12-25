@@ -35,13 +35,13 @@ export default function Remote() {
         if (typeof e.data !== "string") return onData.current(e.data);
         const m = JSON.parse(e.data);
         if (m.t === "connected") setState(start.kind === "terminal" ? "on" : "asking");
-        else if (m.t === "refused") refused = m.reason;
+        else if (m.t === "refused") refused = String(m.reason).startsWith("Nobody is signed in") ? t("nobody_at_desktop") : m.reason;
         else if (m.t === "state") {
           if (m.state === "accepted") {
             setInfo(m);
             setState("on");
           } else refused = { denied: t("the_person_refused"), stopped: t("the_person_ended_it"), cannot_ask: t("cannot_ask"), no_picture: t("no_picture") }[m.state as string] ?? m.state;
-        } else if (m.t === "end") refused ||= m.reason;
+        } else if (m.t === "end") refused ||= m.reason === "The machine did not answer" ? t("machine_did_not_answer") : m.reason;
       };
       ws.onclose = () => {
         setWhy(refused || t("session_not_available"));

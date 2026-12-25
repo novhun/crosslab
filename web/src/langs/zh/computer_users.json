@@ -59,5 +59,6 @@
   "why_elsewhere": "在别处登录",
   "why_by_it": "由 IT 结束",
   "why_midnight": "新的一天",
-  "why_lost": "连接丢失"
+  "why_lost": "连接丢失",
+  "why_not_here": "未分配到此机器"
 }

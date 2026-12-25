@@ -8,3 +8,5 @@ server/.env
 .pytest_cache/
 .DS_Store
 *.log
+.build/
+/dist/

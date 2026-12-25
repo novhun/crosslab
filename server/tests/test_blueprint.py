@@ -19,11 +19,18 @@ from sqlalchemy import select
 
 from app.db import now
 from app.models import ActivityLog, AuditLog, Command, Device, FileTransfer, NetworkHost, Report, Screenshot, Setting
-from app.services import bot, discovery, notify, reports, router, scheduler, settings
+from app.services import bot, discovery, identify, notify, reports, router, scheduler, settings
 from .test_server import JPEG, alerts, login_as
 
 ROUTER_PW = "router-test-pw"
 PHONE, LAPTOP = "3C:5A:B4:00:00:01", "AA:BB:CC:DD:EE:FF"
+
+
+@pytest.fixture(autouse=True)
+def quiet_network(monkeypatch):
+    """No test may knock on the doors of the real network."""
+    monkeypatch.setattr(identify, "ask", lambda ips: {})
+    monkeypatch.setattr(identify, "services", lambda ips: {ip: [] for ip in ips})
 
 
 # ---------- a stand-in for RouterOS ----------
@@ -135,6 +142,7 @@ def test_scan(admin, db, monkeypatch):
     monkeypatch.setattr(discovery, "_hostname", lambda ip: "printer")
     admin.put("/api/settings/network", json={"subnets": "192.168.1.0/24"})
     monkeypatch.setattr(discovery, "arp_table", dict)
+    monkeypatch.setattr(discovery, "probe", lambda nets: set())
     assert admin.post("/api/hosts/scan").status_code == 409  # nothing at all is a failure, not an empty network
     monkeypatch.setattr(discovery, "arp_table", lambda: {"192.168.1.9": PHONE, "10.9.9.9": LAPTOP})
     assert admin.post("/api/hosts/scan").json()["found"] == 1
@@ -550,3 +558,336 @@ def test_update_agents_from_the_console(admin, enroll, db, capsys):
     assert "updating already" in capsys.readouterr().out and len(a.get("/agent/v1/commands").json()) == 1
     with pytest.raises(SystemExit):
         cli.update_agents(SimpleNamespace(name=["nobody"]))
+
+
+def test_person_at_the_machine_asks_for_an_update(admin, enroll, db):
+    from app.services import updates
+    pc = enroll("PC-1")
+    check = lambda v: pc.post("/agent/v1/update/check", json={"version": v}).json()
+    assert not check(updates.agent_version())["update"] and not check("99.0.0")["update"] and pc.get("/agent/v1/commands").json() == []
+    assert check("1.0.0") == check("1.0.0") == {"version": updates.agent_version(), "update": True}
+    assert [c["type"] for c in pc.get("/agent/v1/commands").json()] == ["update_agent"]
+
+
+def test_agents_get_every_language(admin, enroll):
+    pc = enroll("PC-1")
+    r = pc.get("/agent/v1/texts").json()
+    assert r["version"] == pc.get("/agent/v1/policy").json()["texts_version"]
+    assert {k: v["language_name"] for k, v in r["languages"].items()} == {"en": "English", "km": "ខ្មែរ", "zh": "中文", "vi": "Tiếng Việt", "lo": "ລາວ"}
+
+
+def test_desktop_apps(admin, tmp_path, monkeypatch):
+    from app.routers import devices
+    monkeypatch.setattr(devices, "APPS", tmp_path / "none")
+    assert admin.get("/api/desktop-apps").json() == []
+    monkeypatch.setattr(devices, "APPS", tmp_path)
+    (tmp_path / "CrossLab-Agent-1.7.0-windows-x64.exe").write_bytes(b"MZ")
+    (tmp_path / "CrossLab-Agent-1.7.0-linux-amd64.tar.gz").write_bytes(b"x")
+    (tmp_path / "secret.txt").write_text("no")
+    assert [(a["os"], a["arch"]) for a in admin.get("/api/desktop-apps").json()] == [("linux", "amd64"), ("windows", "x64")]
+    assert admin.get("/api/desktop-apps/CrossLab-Agent-1.7.0-windows-x64.exe").content == b"MZ"
+    assert admin.get("/api/desktop-apps/secret.txt").status_code == 404
+    assert login_as(admin, "operator").get("/api/desktop-apps").status_code == 403
+
+
+# ---------- agents that lost the server ----------
+def _handshake(crt, key):
+    """Would the agent accept this certificate from a server?"""
+    import ssl
+    from app.services import pki
+    a, b = ssl.MemoryBIO(), ssl.MemoryBIO()
+    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.load_cert_chain(crt, key)
+    ctx = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cadata=pki.ca_pem())
+    ctx.check_hostname = False
+    c, s = ctx.wrap_bio(a, b, server_hostname="10.99.99.99"), server.wrap_bio(b, a, server_side=True)
+    for _ in range(4):
+        for side in (c, s):
+            try:
+                side.do_handshake()
+            except ssl.SSLWantReadError:
+                pass
+    return c.version()
+
+
+def test_only_the_server_certificate_counts_not_its_address(server, tmp_path):
+    import ssl
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from app.services import pki
+    assert _handshake(*pki.server_cert())
+    key = ec.generate_private_key(ec.SECP256R1())
+    req = x509.CertificateSigningRequestBuilder().subject_name(x509.Name([])).sign(key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM).decode()
+    (tmp_path / "c").write_text(pki.sign_device(req, "x" * 32)[0])
+    (tmp_path / "k").write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    with pytest.raises(ssl.SSLCertVerificationError, match="purpose"):  # a managed machine cannot pose as the server
+        _handshake(tmp_path / "c", tmp_path / "k")
+
+
+def test_missing_machines_are_called_back(admin, enroll, db, monkeypatch):
+    from datetime import timedelta
+    from app.services import locate
+    a, b = enroll("PC-A", "192.168.1.50"), enroll("PC-B", "10.7.0.9")
+    for id in (a.id, b.id):
+        db.get(Device, id).last_seen -= timedelta(hours=1)
+    db.commit()
+    sent = {}
+
+    def send(ips, data):
+        sent.update(ips=ips, data=data)
+        a.beat()  # PC-A hears it
+        return len(ips)
+    monkeypatch.setattr(locate, "send", send)
+    monkeypatch.setattr(locate, "WAIT", 1)
+    assert admin.put("/api/settings/network", json={"subnets": "192.168.1.0/28", "server_addresses": "crosslab.example.com:9443, 10.8.0.1"}).status_code == 200
+    r = admin.post("/api/devices/find").json()
+    assert r["reconnected"] == ["PC-A"] and r["missing"] == ["PC-B"]
+    assert "10.7.0.9" in sent["ips"] and "192.168.1.14" in sent["ips"]
+    policy = a.get("/agent/v1/policy").json()
+    assert {"https://crosslab.example.com:9443", "https://10.8.0.1:8443"} <= set(policy["servers"])
+    monkeypatch.setattr(locate, "send", lambda ips, data: 0)
+    assert admin.post("/api/devices/find").status_code == 409
+    assert login_as(admin, "viewer").post("/api/devices/find").status_code == 403
+
+
+def test_server_addresses_are_checked(admin):
+    for bad in ("https://x", "a b", "x:99999", "-x", "x/y"):
+        assert admin.put("/api/settings/network", json={"server_addresses": bad}).status_code == 422, bad
+
+
+def test_deleted_machine_comes_back_only_with_an_admin(admin, enroll, db):
+    from app.models import RejoinRequest
+    from app.routers.agent import peer_certs
+    me = {"hostname": "PC-1", "os": "Windows", "os_version": "10"}
+    pc, conn = enroll("PC-1"), ("testclient", 50000)
+    cert = db.get(Device, pc.id).cert_fingerprint
+    ask = lambda c=pc: c.post("/agent/v1/rejoin", json=me).status_code
+    try:
+        peer_certs[conn] = cert
+        assert ask() == 403  # it is not deleted
+        assert admin.delete(f"/api/devices/{pc.id}").status_code == 200
+        assert pc.beat().status_code == 401
+        peer_certs.pop(conn)
+        assert ask() == 403  # no certificate, no request
+        peer_certs[conn] = cert
+        assert ask() == ask() == 200 and pc.beat().status_code == 401  # asking alone opens nothing
+        (r,) = admin.get("/api/rejoin-requests").json()
+        assert r["hostname"] == "PC-1" and "key_hash" not in r and "cert_fingerprint" not in r
+        assert admin.post(f"/api/rejoin-requests/{r['id']}/accept").status_code == 200
+        assert pc.beat().status_code == 200 and admin.get("/api/rejoin-requests").json() == []
+        assert [d["id"] for d in admin.get("/api/devices").json()] == [pc.id]
+        # Refused: not asked again.
+        admin.delete(f"/api/devices/{pc.id}")
+        ask()
+        (r,) = admin.get("/api/rejoin-requests").json()
+        assert admin.delete(f"/api/rejoin-requests/{r['id']}").status_code == 200
+        assert ask() == 403 and admin.get("/api/rejoin-requests").json() == []
+        assert admin.post(f"/api/rejoin-requests/{r['id']}/accept").status_code == 404
+        # Locked out and then deleted: stays locked out.
+        two = enroll("PC-2")
+        peer_certs[conn] = db.scalar(select(Device.cert_fingerprint).where(Device.id == two.id))
+        admin.post(f"/api/devices/{two.id}/revoke")
+        admin.delete(f"/api/devices/{two.id}")
+        assert ask(two) == 403
+        # With a new code its open request is gone.
+        three = enroll("PC-1")
+        db.expire_all()
+        assert three.beat().status_code == 200 and all(x.refused for x in db.scalars(select(RejoinRequest)))
+        assert login_as(admin, "operator").get("/api/rejoin-requests").status_code == 403
+    finally:
+        peer_certs.pop(conn, None)
+
+
+def test_scan_without_mac_addresses(admin, enroll, db, monkeypatch):
+    enroll("PC-1", "192.168.1.50")  # its agent reports MAC AA:BB:CC:DD:EE:FF
+    monkeypatch.setattr(discovery, "sweep", lambda nets: None)
+    monkeypatch.setattr(discovery, "_hostname", lambda ip: "")
+    monkeypatch.setattr(discovery.sys, "platform", "darwin")
+    monkeypatch.setattr(discovery, "arp_table", dict)
+    monkeypatch.setattr(discovery, "probe", lambda nets: {"192.168.1.50"})
+    admin.put("/api/settings/network", json={"subnets": "192.168.1.0/24"})
+    assert not admin.post("/api/hosts/scan").json()["by_ip"]
+    monkeypatch.setattr(discovery, "probe", lambda nets: {"192.168.1.50", "192.168.1.77"})
+    r = admin.post("/api/hosts/scan").json()
+    assert r["new"] == 1 and r["by_ip"]
+    hosts = {h["ip"]: h for h in admin.get("/api/hosts").json()["hosts"]}
+    assert hosts["192.168.1.50"]["device"] == "PC-1" and hosts["192.168.1.77"]["mac"] == "" and not hosts["192.168.1.77"]["random_mac"]
+    assert not alerts(db, "rogue_device")  # addresses are handed out anew all the time
+    other = hosts["192.168.1.77"]["id"]
+    admin.put(f"/api/hosts/{other}", json={"label": "Printer", "trusted": False})
+    assert "MAC" in admin.post(f"/api/hosts/{other}/block", json={"reason": "test"}).json()["detail"]
+    # Once the MAC address is known, the same entry goes on under it.
+    monkeypatch.setattr(discovery, "arp_table", lambda: {"192.168.1.77": PHONE})
+    assert not admin.post("/api/hosts/scan").json()["by_ip"]
+    (h,) = [h for h in admin.get("/api/hosts").json()["hosts"] if h["ip"] == "192.168.1.77"]
+    assert h["mac"] == PHONE and h["name"] == "Printer"
+    assert h["trusted"] is False and not alerts(db, "rogue_device")  # not a new device, only a new way to know it
+
+
+def test_scan_with_the_help_of_an_agent(admin, enroll, db, monkeypatch):
+    """A server that cannot see MAC addresses asks a machine in the same network."""
+    old, pc = enroll("PC-OLD", "192.168.1.51"), enroll("PC-1", "192.168.1.50")
+    pc.post("/agent/v1/heartbeat", json={"agent_version": "1.11.0", "ip": "192.168.1.50"})
+    monkeypatch.setattr(discovery, "sweep", lambda nets: None)
+    monkeypatch.setattr(discovery, "_hostname", lambda ip: "")
+    monkeypatch.setattr(discovery.sys, "platform", "darwin")
+    monkeypatch.setattr(discovery, "arp_table", dict)
+    did = []
+
+    def probe(nets):  # meanwhile the agent works
+        (c,) = pc.get("/agent/v1/commands").json()
+        did.append((c["type"], c["payload"], old.get("/agent/v1/commands").json()))
+        pc.post(f"/agent/v1/commands/{c['id']}/result", json={"ok": True, "output": json.dumps([["192.168.1.9", "3c-5a-b4-00-00-01"], ["10.9.9.9", "3c-5a-b4-00-00-02"], ["x", "y"]])})
+        return {"192.168.1.9", "192.168.1.10"}
+    monkeypatch.setattr(discovery, "probe", probe)
+    monkeypatch.setattr(identify, "ask", lambda ips: {"192.168.1.9": {"hostname": "OFFICE-PRN"}, "192.168.1.10": {"hostname": "NAS", "mac": "00:11:32:00:00:05", "netbios": True}})
+    monkeypatch.setattr(identify, "services", lambda ips: {ip: [80, 9100] if ip.endswith(".9") else [445, 5000] for ip in ips})
+    admin.put("/api/settings/network", json={"subnets": "192.168.1.0/24"})
+    r = admin.post("/api/hosts/scan").json()
+    assert not r["by_ip"] and did == [("neighbours", {"networks": ["192.168.1.0/24"]}, [])]
+    hosts = {h["mac"]: h for h in admin.get("/api/hosts").json()["hosts"]}
+    assert hosts.keys() == {PHONE, "00:11:32:00:00:05"}
+    assert (hosts[PHONE]["name"], hosts[PHONE]["kind"], hosts[PHONE]["ports"]) == ("OFFICE-PRN", "printer", "80,9100") and hosts["00:11:32:00:00:05"]["kind"] == "nas"
+    from app.models import Command
+    assert not db.query(Command).filter_by(type="neighbours").count()
+
+
+def test_what_a_device_says_about_itself():
+    import struct
+    name = b"\x20CK" + b"A" * 30 + b"\0"
+    entry = lambda n, kind, flags: n.ljust(15).encode() + bytes([kind, flags, 0])
+    body = bytes([3]) + entry("WORKGROUP", 0, 0x84) + entry("PC-07", 0, 4) + entry("PC-07", 0x20, 4) + bytes.fromhex("4c5e0c010203") + bytes(40)
+    assert identify.netbios_answer(struct.pack("!6H", 7, 0x8400, 0, 1, 0, 0) + name + struct.pack("!2HIH", 0x21, 1, 0, len(body)) + body) == {"hostname": "PC-07", "mac": "4c:5e:0c:01:02:03", "netbios": True}
+    q = identify.mdns_question(7, "192.168.1.5")
+    data = b"\x09Sok-Phone\x05local\0"
+    assert identify.mdns_answer(q[:6] + b"\0\1" + q[8:] + b"\xc0\x0c" + struct.pack("!2HIH", 12, 1, 10, len(data)) + data) == {"hostname": "Sok-Phone"}
+    with pytest.raises((ValueError, IndexError)):
+        identify._name(b"\xc0\x00", 0)  # points at itself
+    k = identify.kind
+    assert [k([53, 80], "", ""), k([62078], "", ""), k([], "(random address)", "", random_mac=True), k([554, 80], "", ""), k([445], "", ""), k([], "", "")] == ["router", "phone", "phone", "camera", "computer", ""]
+
+
+# ---------- other makers' routers ----------
+@pytest.fixture
+def cloud(monkeypatch):
+    """Answers like the makers' own documentation says. (method, path) -> answer"""
+    import httpx
+    state = SimpleNamespace(answers={}, log=[], headers={})
+
+    def handle(req):
+        state.headers = dict(req.headers)
+        body = json.loads(req.content) if req.content else None
+        key = (req.method, req.url.raw_path.decode())
+        if req.method != "GET":
+            state.log.append((key[1], body))
+        a = state.answers.get(key, (404, {"message": "not here"}))
+        return httpx.Response(a[0], json=a[1])
+    real = httpx.Client
+    monkeypatch.setattr(router, "_context", lambda c: True)
+    monkeypatch.setattr(router.httpx, "Client", lambda **k: real(**{**k, "transport": httpx.MockTransport(handle)}))
+    return state
+
+
+OMADA = "/openapi/v1/abc/sites/s1"
+MAKERS = {
+    "omada": ({"url": "https://10.0.0.2:8043", "username": "id", "password": "secret", "site": "office"}, {
+        ("GET", "/api/info"): (200, {"errorCode": 0, "result": {"omadacId": "abc", "controllerVer": "6.0"}}),
+        ("POST", "/openapi/authorize/token?grant_type=client_credentials"): (200, {"errorCode": 0, "result": {"accessToken": "AT-1"}}),
+        ("GET", "/openapi/v1/abc/sites?page=1&pageSize=1000"): (200, {"errorCode": 0, "result": {"data": [{"siteId": "s1", "name": "Office"}]}}),
+        ("GET", OMADA + "/clients?page=1&pageSize=1000"): (200, {"errorCode": 0, "result": {"data": [{"mac": "3C-5A-B4-00-00-01", "ip": "192.168.1.20", "hostName": "phone", "active": True}]}}),
+        ("POST", OMADA + "/clients/3C-5A-B4-00-00-01/block"): (200, {"errorCode": 0}), ("POST", OMADA + "/clients/3C-5A-B4-00-00-01/unblock"): (200, {"errorCode": 0})},
+        (OMADA + "/clients/3C-5A-B4-00-00-01/block", None), (OMADA + "/clients/3C-5A-B4-00-00-01/unblock", None), ("authorization", "AccessToken=AT-1")),
+    "unifi": ({"url": "https://10.0.0.3", "password": "KEY"}, {
+        ("GET", "/proxy/network/api/s/default/stat/sysinfo"): (200, {"meta": {"rc": "ok"}, "data": [{"version": "9.4", "name": "Dream"}]}),
+        ("GET", "/proxy/network/api/s/default/stat/sta"): (200, {"meta": {"rc": "ok"}, "data": [{"mac": "3c:5a:b4:00:00:01", "ip": "192.168.1.20", "hostname": "phone"}]}),
+        ("POST", "/proxy/network/api/s/default/cmd/stamgr"): (200, {"meta": {"rc": "ok"}, "data": []})},
+        ("/proxy/network/api/s/default/cmd/stamgr", {"cmd": "block-sta", "mac": "3c:5a:b4:00:00:01"}), ("/proxy/network/api/s/default/cmd/stamgr", {"cmd": "unblock-sta", "mac": "3c:5a:b4:00:00:01"}), ("x-api-key", "KEY")),
+    "meraki": ({"password": "KEY", "site": "N_1"}, {
+        ("GET", "/api/v1/networks/N_1"): (200, {"id": "N_1", "name": "Office"}),
+        ("GET", "/api/v1/networks/N_1/clients?timespan=86400&perPage=1000"): (200, [{"id": "k1", "mac": "3c:5a:b4:00:00:01", "ip": "192.168.1.20", "description": "phone", "status": "Online"}, {"id": "k2", "mac": "3c:5a:b4:00:00:09", "ip": None, "status": "Offline"}]),
+        ("POST", "/api/v1/networks/N_1/clients/provision"): (201, {})},
+        ("/api/v1/networks/N_1/clients/provision", {"clients": [{"mac": "3c:5a:b4:00:00:01"}], "devicePolicy": "Blocked"}), ("/api/v1/networks/N_1/clients/provision", {"clients": [{"mac": "3c:5a:b4:00:00:01"}], "devicePolicy": "Normal"}), ("authorization", "Bearer KEY")),
+}
+
+
+@pytest.mark.parametrize("kind", MAKERS)
+def test_other_routers_block_and_only_undo_their_own(admin, db, cloud, kind):
+    form, answers, block, unblock, header = MAKERS[kind]
+    cloud.answers.update(answers)
+    r = admin.put("/api/settings/router", json={"enabled": True, "kind": kind, "username": "", "site": "", **form})
+    assert r.status_code == 200, r.text
+    r = admin.post("/api/settings/router/test")
+    assert r.status_code == 200 and "1 devices" in r.json()["detail"], r.text
+    assert cloud.headers[header[0]] == header[1]
+    assert router.neighbours(db)[0]["ip"] == "192.168.1.20" and router.neighbours(db)[0]["hostname"] == "phone"
+    seen(db, (PHONE, "192.168.1.20", "phone"), first=True)
+    id = admin.get("/api/hosts").json()["hosts"][0]["id"]
+    cloud.log.clear()
+    assert admin.post(f"/api/hosts/{id}/block", json={"reason": "test"}).status_code == 200
+    calls = lambda: [x for x in cloud.log if "authorize" not in x[0]]
+    assert router.run_sync(db)["error"] is None and router.run_sync(db)["blocked"] == 1
+    assert calls() == [block]  # once, not every minute
+    assert admin.put(f"/api/hosts/{id}", json={"limit_down": 100}).status_code == 422
+    cloud.log.clear()
+    assert admin.put("/api/settings/router", json={"kind": "snmp", "url": "10.0.0.1"}).status_code == 200  # another router: this one is cleaned up first
+    assert calls() == [unblock]
+
+
+def test_other_routers_when_something_is_wrong(admin, db, cloud):
+    put = lambda **k: admin.put("/api/settings/router", json={"enabled": True, **k})
+    test = lambda: admin.post("/api/settings/router/test").json()["detail"]
+    cloud.answers[("GET", "/api/v1/organizations")] = (200, [{"id": "7", "name": "Us"}])
+    cloud.answers[("GET", "/api/v1/organizations/7/networks")] = (200, [{"id": "N_5", "name": "Lab"}])
+    put(kind="meraki", password="KEY")
+    assert "N_5 (Lab)" in test()
+    cloud.answers.update(MAKERS["omada"][1])
+    put(kind="omada", **{**MAKERS["omada"][0], "site": "Nowhere"})
+    assert "Office" in test()
+    cloud.answers[("GET", "/api/info")] = (200, {"errorCode": -1, "msg": "General error."})
+    assert "General error" in test()
+    put(kind="unifi", url="https://10.0.0.3", site="")
+    cloud.answers[("GET", "/proxy/network/api/s/default/stat/sysinfo")] = (200, ["surprise"])
+    assert "not a UniFi" in test()
+    assert put(site="../../x").status_code == 422
+
+
+def test_cisco_ios_xe_is_only_read(admin, db, cloud):
+    arp = "Cisco-IOS-XE-arp-oper:arp-data"
+    cloud.answers[("GET", "/restconf/data/Cisco-IOS-XE-native:native/hostname")] = (200, {"Cisco-IOS-XE-native:hostname": "R1"})
+    cloud.answers[("GET", "/restconf/data/" + arp)] = (200, {arp: {"arp-vrf": [{"vrf": "Default", "arp-oper": [{"address": "192.168.1.20", "hardware": "3c:5a:b4:00:00:01"}]}]}})
+    admin.put("/api/settings/router", json={"enabled": True, "kind": "iosxe", "url": "https://10.0.0.1", "username": "u", "password": "p"})
+    assert "R1" in admin.post("/api/settings/router/test").json()["detail"]
+    seen(db, (PHONE, "192.168.1.20", "phone"), first=True)
+    h = admin.get("/api/hosts").json()
+    assert h["router_can"] == ["read"]
+    assert "cannot block" in admin.post(f"/api/hosts/{h['hosts'][0]['id']}/block", json={"reason": "test"}).json()["detail"]
+    assert router.run_sync(db)["error"] is None
+
+
+def test_snmp(admin, db):
+    import socket
+    from app.services import snmp
+    rows = {snmp.DESCRIPTION + (0,): b"Test router\r\nline 2", snmp.NEIGHBOURS + (2, 192, 168, 1, 20): bytes.fromhex("3c5ab4000001"), snmp.NEIGHBOURS + (2, 192, 168, 1, 200): bytes.fromhex("4c5e0c010203"), (1, 3, 6, 1, 2, 1, 4, 22, 1, 3, 1): b"\1"}
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(("127.0.0.1", 0))
+
+    def serve():
+        while True:
+            try:
+                data, who = s.recvfrom(4096)
+            except OSError:
+                return
+            (_, v), (_, community), (_, pdu) = snmp._items(snmp._read(data)[1])
+            if community != b"lab-read":
+                continue
+            (_, id), _, (_, many), (_, names) = snmp._items(pdu)
+            asked = snmp._read_oid(snmp._items(snmp._items(names)[0][1])[0][1])
+            after = sorted(o for o in rows if o > asked)[:min(2, many[0])]
+            body = b"".join(snmp._tlv(0x30, snmp._oid(o) + snmp._tlv(4, rows[o])) for o in after) or snmp._tlv(0x30, snmp._oid(asked) + snmp._tlv(0x82, b""))
+            s.sendto(snmp._tlv(0x30, snmp._int(1) + snmp._tlv(4, community) + snmp._tlv(0xA2, snmp._tlv(2, id) + snmp._int(0) + snmp._int(0) + snmp._tlv(0x30, body))), who)
+    threading.Thread(target=serve, daemon=True).start()
+    assert admin.put("/api/settings/router", json={"enabled": True, "kind": "snmp", "url": f"127.0.0.1:{s.getsockname()[1]}", "password": "lab-read"}).json()["url"].startswith("snmp://127")
+    assert admin.post("/api/settings/router/test").json()["detail"] == "Test router · 2 devices"
+    assert [(n["ip"], n["mac"]) for n in router.neighbours(db)] == [("192.168.1.20", "3c:5a:b4:00:00:01"), ("192.168.1.200", "4c:5e:0c:01:02:03")]
+    s.close()

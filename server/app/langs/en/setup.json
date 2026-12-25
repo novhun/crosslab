@@ -1,0 +1,12 @@
+{
+  "title": "CrossLab Agent Setup",
+  "intro": "Paste the connection code from the dashboard (Machines > Add machines > Desktop app):",
+  "observe": "Observe only: never block or change anything",
+  "install": "Install",
+  "installing": "Installing…",
+  "close": "Close",
+  "wait": "Please wait. This can take a few minutes on a slow computer.",
+  "bad_code": "This is not a connection code. Copy the whole code from the dashboard.",
+  "done": "Done. This computer is connected to CrossLab.",
+  "failed": "The installation did not work."
+}

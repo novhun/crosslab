@@ -3,6 +3,7 @@ import base64
 import binascii
 import hmac
 import logging
+import re
 from datetime import timedelta
 from typing import Literal
 
@@ -10,16 +11,16 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from ..config import config
 from ..db import SessionLocal, after_commit, get_db, now
-from ..models import Command, ComputerUser, Device, EnrollmentToken, InstalledSoftware, Package, RemoteSession, Screenshot, Ticket, uid
+from ..models import Command, ComputerUser, Device, EnrollmentToken, InstalledSoftware, Package, RejoinRequest, RemoteSession, Screenshot, Ticket, uid
 from ..security import _fernet, client_ip, new_token, sha, write_private
-from ..services import audit, icons, ingest, pki, policy, remote, seats, settings, updates
+from ..services import audit, icons, ingest, pki, policy, remote, seats, settings, texts, updates
 from ..services.alerts import raise_alert
 from ..services.commands import queue
 from ..services.hub import hub
@@ -99,10 +100,40 @@ def enroll(body: EnrollIn, request: Request, db: Session = Depends(get_db)):
     d = Device(id=id, hostname=body.hostname, os=body.os, os_version=body.os_version, key_hash=sha(key), cert_fingerprint=fp,
                department_id=t.department_id, ip=client_ip(request), last_seen=now())
     db.add(d)
+    db.execute(delete(RejoinRequest).where(RejoinRequest.hostname == body.hostname, RejoinRequest.refused.is_(False)))  # it came back this way
     audit.log(db, f"token:{t.label or t.id}", "device.enroll", body.hostname, {"os": body.os}, client_ip(request))
     after_commit(db, lambda: hub.publish("devices"))
     db.commit()
     return {"device_id": id, "api_key": key, "cert": cert, "ca": pki.ca_pem()}
+
+
+class RejoinIn(BaseModel):
+    hostname: str = Field(max_length=255)
+    os: str = Field(max_length=40)
+    os_version: str = Field("", max_length=255)
+
+
+@router.post("/rejoin")
+def rejoin(body: RejoinIn, request: Request, db: Session = Depends(get_db)):
+    """From a machine that was deleted here. Changes nothing by itself: an admin decides on the dashboard."""
+    # Always needed, whatever require_mtls says: without a certificate from our CA this would be open to anyone.
+    cert = peer_certs.get(tuple(request.client or ()), "")
+    id, key = request.headers.get("x-device-id", ""), request.headers.get("authorization", "").removeprefix("Bearer ")
+    if not cert or not key or not re.fullmatch(r"[0-9a-f]{32}", id) or db.get(Device, id):
+        raise HTTPException(403, "Not possible for this machine")
+    r = db.scalar(select(RejoinRequest).where(RejoinRequest.cert_fingerprint == cert))
+    if r and r.refused:
+        raise HTTPException(403, "An admin refused this machine")
+    if not r:
+        r = RejoinRequest(cert_fingerprint=cert)
+        db.add(r)
+    r.device_id, r.key_hash, r.hostname, r.os, r.os_version, r.ip, r.last_seen = id, sha(key), body.hostname, body.os, body.os_version, client_ip(request), now()
+    after_commit(db, lambda: hub.publish("devices"))
+    try:
+        db.commit()
+    except IntegrityError:  # the same machine twice at this moment
+        db.rollback()
+    return {"waiting": True}
 
 
 class HeartbeatIn(BaseModel):
@@ -112,6 +143,7 @@ class HeartbeatIn(BaseModel):
     mac: str = Field("", max_length=32)
     agent_version: str = Field("", max_length=20)
     enforcing: bool = False
+    os_user: str | None = Field(None, max_length=120)
     metrics: dict | None = None
 
 
@@ -119,6 +151,8 @@ class HeartbeatIn(BaseModel):
 def heartbeat(body: HeartbeatIn, d: Device = Depends(device), db: Session = Depends(get_db)):
     d.last_seen = now()
     d.enforcing = body.enforcing
+    if body.os_user is not None:
+        d.os_user = body.os_user
     for k in ("hostname", "os_version", "ip", "mac", "agent_version"):
         if getattr(body, k):
             setattr(d, k, getattr(body, k))
@@ -357,6 +391,30 @@ def package(id: int, d: Device = Depends(device), db: Session = Depends(get_db))
     if not mine:
         raise HTTPException(404, "Not found")
     return FileResponse(config.path("packages", p.sha256), filename=p.filename)
+
+
+@router.get("/texts")
+def agent_texts(d: Device = Depends(device)):
+    packs, version = texts.every("agent")
+    return {"version": version, "languages": packs}
+
+
+class UpdateCheckIn(BaseModel):
+    version: str = Field(max_length=20)
+
+
+@router.post("/update/check")
+def check_update(body: UpdateCheckIn, request: Request, d: Device = Depends(device), db: Session = Depends(get_db)):
+    """Someone at the machine asked. They can only get the version this server has, and never an older one."""
+    want = updates.agent_version()
+    newer = (updates.semver(want) or ()) > (updates.semver(body.version) or ())
+    if newer:
+        waiting = select(Command.id).where(Command.device_id == d.id, Command.type == "update_agent", Command.status.in_(["queued", "running"]))
+        if not db.scalar(waiting.limit(1)):
+            queue(db, d, "update_agent", {"version": want, "sha256": updates.agent_update()[1]}, d.name)
+            audit.log(db, d.name, "job.update_agent", want, {"devices": 1}, client_ip(request))
+        db.commit()
+    return {"version": want, "update": newer}
 
 
 @router.get("/update")

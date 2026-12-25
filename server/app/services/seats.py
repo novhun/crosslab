@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import after_commit, now
-from ..models import ComputerUser, Device, SeatSession, TimeRequest
+from ..models import ComputerUser, Device, DeviceUser, SeatSession, TimeRequest
 from ..security import _DUMMY_HASH, _hasher
 from . import settings
 from .hub import hub
@@ -24,8 +24,39 @@ def local(db: Session, at: datetime | None = None) -> datetime:
 
 
 def required(db: Session, d: Device) -> bool:
-    s = settings.get(db, "signin")
-    return s.enabled and d.kind == "agent" and s.department_id in (None, d.department_id)
+    return wanted(d, settings.get(db, "signin"))
+
+
+def wanted(d: Device, s) -> bool:
+    if d.kind != "agent" or d.signin_mode == "off":
+        return False
+    return d.signin_mode == "on" or s.enabled and s.department_id in (None, d.department_id)
+
+
+def assigned(db: Session, d: Device) -> list[int]:
+    return list(db.scalars(select(DeviceUser.user_id).where(DeviceUser.device_id == d.id)))
+
+
+def may_sit(db: Session, d: Device, u: ComputerUser) -> bool:
+    people = assigned(db, d)
+    return not people or not d.only_assigned or u.id in people
+
+
+def anybody(db: Session, d: Device | None = None) -> bool:
+    """Is there an account that could open this machine? Without one, switching the sign-in on would shut everybody out."""
+    users = list(db.scalars(select(ComputerUser).where(ComputerUser.is_active.is_(True))))
+    return any(may_sit(db, d, u) for u in users) if d else bool(users)
+
+
+def people(db: Session) -> dict[str, dict]:
+    """{device id: {"seat_user", "assigned"}} for lists of machines."""
+    names = {u.id: u.full_name or u.username for u in db.scalars(select(ComputerUser))}
+    out: dict[str, dict] = {}
+    for x in db.scalars(select(DeviceUser).order_by(DeviceUser.id)):
+        out.setdefault(x.device_id, {"seat_user": None, "assigned": []})["assigned"].append({"id": x.user_id, "name": names[x.user_id]})
+    for s in db.scalars(select(SeatSession).where(SeatSession.ended_at.is_(None))):
+        out.setdefault(s.device_id, {"seat_user": None, "assigned": []})["seat_user"] = names[s.user_id]
+    return out
 
 
 def used_today(db: Session, u: ComputerUser, day: str) -> int:
@@ -126,6 +157,8 @@ def sign_in(db: Session, d: Device, u: ComputerUser) -> dict:
     a = allowance(db, u)
     if a["why"]:
         return {"ok": False, "code": a["why"], "at": a["at"]}
+    if not may_sit(db, d, u):
+        return {"ok": False, "code": "not_here"}
     # One seat per person: signing in here ends it elsewhere. And one person per machine.
     for s in db.scalars(select(SeatSession).where((SeatSession.user_id == u.id) | (SeatSession.device_id == d.id), SeatSession.ended_at.is_(None))):
         end(db, s, "elsewhere" if s.device_id != d.id else "signed_out")
@@ -152,7 +185,10 @@ def sync(db: Session, d: Device, seconds: float) -> dict:
         s = SeatSession(user_id=user_id, device_id=d.id, day=today, started_at=t, last_seen=t, seconds=0)
         db.add(s)
     db.flush()
-    a = allowance(db, db.get(ComputerUser, s.user_id))
+    u = db.get(ComputerUser, s.user_id)
+    a = allowance(db, u)
+    if not a["why"] and not may_sit(db, d, u):
+        a = {**a, "why": "not_here"}
     if a["why"]:
         end(db, s, a["why"])
         return state(db, d, None, a, a["why"])

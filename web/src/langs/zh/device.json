@@ -48,5 +48,6 @@
   "never_cut_off_automatically": "永不自动断网",
   "for_servers_or_backup_machines": "适用于经常大量上传的服务器或备份机器",
   "the_person_at_the_machine_sees": "使用该机器的人会看到此内容，并会被记录。",
-  "only_the_crosslab_server_stays": "只有 CrossLab 服务器仍可访问。"
+  "only_the_crosslab_server_stays": "只有 CrossLab 服务器仍可访问。",
+  "users_and_sign_in": "用户与登录"
 }

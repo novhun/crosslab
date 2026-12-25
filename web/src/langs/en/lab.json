@@ -45,5 +45,9 @@
   "other_commands": "Other commands…",
   "console": "Console",
   "pick_a_command_or_type_help_click": "Pick a command or type /help. Click a machine first to have its IP filled in.",
-  "command": "Command"
+  "command": "Command",
+  "assigned_to": "Assigned to",
+  "using_it_now": "Using it now",
+  "nobody_is_using_it": "Nobody is using it",
+  "in_use": "In use"
 }

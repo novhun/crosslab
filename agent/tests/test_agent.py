@@ -1,6 +1,7 @@
 import json
 import threading
 import time
+from pathlib import Path
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
@@ -187,7 +188,7 @@ def api(monkeypatch):
         a.start()
         api_state.server = a
     api_state.server.agent = agent
-    api_state.server.__dict__.update(domain="", domain_at=0.0, last_sync=0.0, idle_since=None, outbox=[], drafts={})
+    api_state.server.__dict__.update(domain="", domain_at=0.0, last_sync=0.0, idle_since=None, outbox=[], drafts={}, languages=local.Languages(agent))
     return api_state.server
 
 
@@ -647,3 +648,425 @@ def test_tray_app_restarts_after_an_agent_update(monkeypatch):
         with pytest.raises(Stop):
             s.loop()
         assert len(again) == n
+
+
+# ---------- what stopped the agent on a slow Windows machine ----------
+def test_windows_file_in_use_is_tried_again(tmp_path, monkeypatch):
+    from crosslab_agent import store
+    monkeypatch.setattr(store, "SYSTEM", "windows")
+    monkeypatch.setattr(store.time, "sleep", lambda s: None)
+    real, tries = store.os.replace, []
+
+    def busy(a, b):
+        tries.append(1)
+        if len(tries) < 4:
+            raise PermissionError(5, "Access is denied")
+        real(a, b)
+    monkeypatch.setattr(store.os, "replace", busy)
+    store.write(tmp_path / "x", "hi")
+    assert (tmp_path / "x").read_text() == "hi" and len(tries) == 4
+
+
+def test_slow_powershell_is_no_answer(monkeypatch):
+    import subprocess
+    from crosslab_agent import store
+
+    def slow(*a, **k):
+        raise subprocess.TimeoutExpired("powershell", 60)
+    monkeypatch.setattr(store, "run", slow)
+    assert store.powershell("x") is None
+
+
+def test_heartbeat_does_not_wait_for_slow_readings(monkeypatch):
+    import threading
+    from crosslab_agent import inventory
+    gate = threading.Event()
+    monkeypatch.setattr(inventory, "battery_health", lambda: gate.wait(5) and 88)
+    m = inventory.Metrics()
+    t = time.time()
+    assert m.read()[0]["battery_health"] is None and time.time() - t < 2
+    gate.set()
+    for _ in range(50):
+        if m.read()[0]["battery_health"] == 88:
+            break
+        time.sleep(0.05)
+    assert m.read()[0]["battery_health"] == 88
+
+
+def test_unexpected_error_does_not_end_the_agent(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import threading
+    from crosslab_agent import agent
+    a = agent.Agent.__new__(agent.Agent)
+    a.stop, a.wake, a.enforce, a.exit_code, a.period, calls = threading.Event(), threading.Event(), False, 0, 60, []
+    a.local = SimpleNamespace(start=lambda: None)
+    a.pool = SimpleNamespace(shutdown=lambda **k: None)
+    a._forever = lambda fn: None
+    a.client, a.failures, a.next_beat = SimpleNamespace(server="https://x"), 0, 0.0
+    a.finder = SimpleNamespace(loop=lambda: None, listen=lambda: None)
+    monkeypatch.setattr(agent, "is_admin", lambda: False)
+    monkeypatch.setattr(agent, "ALIVE", tmp_path / "alive")
+
+    def sync(full):
+        calls.append(1)
+        a.wake.set()
+        if len(calls) == 3:
+            a.stop.set()
+        raise RuntimeError("bad reading")
+    a.sync = sync
+    assert a.run() == 0 and len(calls) == 3
+
+
+def test_tray_app_is_started_when_missing_on_windows(monkeypatch):
+    from types import SimpleNamespace
+    from crosslab_agent import agent, service
+    a, now, started = agent.Agent.__new__(agent.Agent), [1000.0], []
+    a.no_tray_since, a.tray_wait = 0.0, 20
+    a.seat, a.local = SimpleNamespace(required=False), SimpleNamespace(has_session=False)
+    people = [1]
+    monkeypatch.setattr(agent, "SYSTEM", "windows")
+    monkeypatch.setattr(agent.psutil, "users", lambda: people)
+    monkeypatch.setattr(agent.time, "time", lambda: now[0])
+    monkeypatch.setattr(service, "start_session", lambda: started.append(now[0]))
+    for _ in range(40):
+        a._keep_tray()
+        now[0] += 5
+    assert started[0] <= 1030 and len(started) == 3  # less and less often
+    a.local.has_session = True
+    a._keep_tray()
+    assert a.tray_wait == 20
+    a.local.has_session, people[:] = False, []
+    now[0] += 500
+    a._keep_tray(), a._keep_tray()
+    assert len(started) == 3  # nobody is signed in to Windows
+
+
+def test_windows_usb_list_is_made_only_when_needed(monkeypatch):
+    now, signs, asked, answer = [1000.0], [(1, (), ())], [], [[{"id": "pnp:1", "serial": "S", "name": "Stick", "mounts": "E:\\"}]]
+    monkeypatch.setattr(usb.time, "time", lambda: now[0])
+    w = usb.WindowsLister(lambda: signs[0], lambda: asked.append(now[0]) or answer[0])
+    for _ in range(100):  # five minutes
+        assert w()[0]["mounts"] == ["E:\\"]
+        now[0] += 3
+    assert len(asked) == 1
+    signs[0], answer[0] = (3, (), ()), None  # something changed, but PowerShell runs out of time
+    for _ in range(100):
+        assert w()[0]["id"] == "pnp:1"  # not reported as unplugged
+        now[0] += 3
+    assert 2 <= len(asked) - 1 <= 4
+    answer[0], now[0] = [], now[0] + 600
+    assert w() == []
+
+
+# ---------- desktop installers ----------
+def _setup_app():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("setup_app", Path(__file__).resolve().parents[2] / "packaging/setup_app.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_connection_code():
+    s, ca = _setup_app(), "ab" * 32
+    want = {"server": "https://10.0.0.5:8443", "token": "T-_1", "ca": ca}
+    assert s.parse(f"--server https://10.0.0.5:8443 --token T-_1 --ca {ca}") == want
+    assert s.parse(f"  sudo python3 install.py --server https://10.0.0.5:8443\n --token 'T-_1' --ca={ca} --no-enforce \n") == want
+    for bad in ("", "hello", f"--server http://x --token a --ca {ca}", "--server https://x --token a --ca 12", f"--server https://x --ca {ca}"):
+        assert s.parse(bad) is None
+    cmd = s.command(want, True)
+    assert cmd[-1] == "--no-enforce" and cmd[cmd.index("--token") + 1] == "T-_1"
+
+
+def test_runtime_is_copied_once(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("install", Path(__file__).resolve().parents[1] / "install.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    src, dst = tmp_path / "python", tmp_path / "home/runtime"
+    src.mkdir(), dst.parent.mkdir()
+    (src / "runtime-id").write_text("1"), (src / "x").write_text("a")
+    assert m.copy_runtime(src, src) == src
+    assert m.copy_runtime(src, dst) == dst and (dst / "x").read_text() == "a"
+    (dst / "x").write_text("same version stays")
+    m.copy_runtime(src, dst)
+    assert (dst / "x").read_text() == "same version stays"
+    (src / "runtime-id").write_text("2")
+    m.copy_runtime(src, dst)
+    assert (dst / "x").read_text() == "a" and [p.name for p in dst.parent.iterdir()] == ["runtime"]
+
+
+# ---------- finding the server again ----------
+def _ca():
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([])
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(1)
+            .not_valid_before(datetime(2020, 1, 1)).not_valid_after(datetime(2040, 1, 1)).sign(key, hashes.SHA256()))
+    return key, cert.public_bytes(serialization.Encoding.PEM)
+
+
+def _call(key, servers):
+    import base64
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    body = json.dumps({"servers": servers}).encode()
+    return b"\n".join([b"CROSSLAB1", base64.b64encode(body), base64.b64encode(key.sign(b"crosslab-call:" + body, ec.ECDSA(hashes.SHA256())))])
+
+
+def test_only_our_server_is_listened_to():
+    from crosslab_agent import find
+    (key, pem), (stranger, _) = _ca(), _ca()
+    good = _call(key, ["https://10.0.0.9:8443", "http://10.0.0.9", 5])
+    assert find.read_call(good, pem) == ["https://10.0.0.9:8443"]
+    for bad in (_call(stranger, ["https://10.0.0.9"]), good[:-9], good.replace(b"CROSSLAB1", b"X"), b"", b"\n\n", b"\xff" * 300):
+        assert find.read_call(bad, pem) == []
+
+
+def test_which_addresses_are_tried():
+    from crosslab_agent import find
+    got = find.candidates({("10.1.0.7", "10.1.0.0/24")}, "192.168.1.5")
+    assert len(got) == 253 + 254 and "10.1.0.7" not in got and "192.168.1.5" in got
+    assert find.candidates({("10.1.0.7", "10.1.0.0/24")}, "8.8.8.8") == find.candidates({("10.1.0.7", "10.1.0.0/24")}, "crosslab.example.com")
+    assert find.candidates(frozenset(), "") == []
+
+
+class FakeClient:
+    def __init__(self, alive):
+        self.server, self.alive, self.asked = "https://10.0.0.5:8443", alive, []
+        self.endpoint = ("10.0.0.5", 8443)
+
+    def answers(self, server):
+        self.asked.append(server)
+        return server in self.alive
+
+    def move(self, server):
+        self.server = server
+
+
+def _finder(monkeypatch, alive=(), **policy):
+    from crosslab_agent import find
+    a = SimpleNamespace(client=FakeClient(alive), policy=policy, enforce=True, failures=0, unknown=False, next_ask=99, stop=threading.Event(), server_ip="10.0.0.5", firewall=threading.RLock(), retried=0,
+                        share=SimpleNamespace(watch=network.AttackWatch(lambda e: None)))
+    a.stop.set()  # no waiting in tests
+    a.came_back = lambda: setattr(a, "retried", a.retried + 1)
+    f = find.Finder(a)
+    f.called.wait = lambda t: f.called.is_set()
+    monkeypatch.setattr(find, "own_networks", lambda: frozenset({("10.1.0.7", "10.1.0.0/24")}))
+    monkeypatch.setattr(find, "listening", lambda ips, port: [ip for ip in ("10.1.0.3", "10.1.0.9") if ip in ips])
+    return a, f
+
+
+def test_search_after_the_server_moved(monkeypatch):
+    a, f = _finder(monkeypatch, {"https://10.1.0.9:8443"})
+    f.loop()
+    assert not a.client.asked  # connected: nothing to do
+    a.failures = 3
+    f.loop()
+    assert a.client.server == "https://10.1.0.9:8443" and a.retried == 1
+    assert "https://10.1.0.3:8443" in a.client.asked  # something else listens there and was turned down
+
+
+def test_search_gets_rarer(monkeypatch):
+    a, f = _finder(monkeypatch)
+    a.failures = 3
+    f.loop()
+    n = len(a.client.asked)
+    f.loop()
+    assert len(a.client.asked) == n and 40 < f.next - time.time() < 80
+    f.next = 0
+    f.loop()
+    assert f.delay == 120
+    a.failures = 0
+    f.loop()
+    assert f.delay == 0
+
+
+def test_known_addresses_and_calls(monkeypatch):
+    a, f = _finder(monkeypatch, {"https://vpn.example:8443"}, servers=["https://10.0.0.5:8443", "https://vpn.example:8443"])
+    f.loop()
+    f.networks = frozenset()  # the computer was carried to another network
+    f.loop()
+    assert a.client.server == "https://vpn.example:8443" and a.client.asked[0] == "https://10.0.0.5:8443"
+    a.client.alive = {"https://10.7.7.7:8443"}
+    f.servers = ["https://10.7.7.7:8443"]
+    f.called.set()
+    f.loop()
+    assert a.client.server == "https://10.7.7.7:8443" and not f.called.is_set()
+
+
+def test_isolated_machine_opens_only_for_known_addresses(monkeypatch):
+    opened = []
+    monkeypatch.setattr(network, "isolate", lambda ip, port: opened.append((ip, port)))
+    monkeypatch.setattr(network, "resolve", lambda host: host)
+    a, f = _finder(monkeypatch, set(), isolated=True, servers=["https://10.0.0.8:8443"])
+    a.failures = 3
+    f.loop()
+    assert opened == [("10.0.0.8", 8443), ("10.0.0.5", 8443)]  # tried, then closed again
+    assert not any("10.1.0" in s for s in a.client.asked)
+    a.client.alive, f.next = {"https://10.0.0.8:8443"}, 0
+    f.loop()
+    assert opened[-1] == ("10.0.0.8", 8443) and a.server_ip == "10.0.0.8"
+
+
+def test_own_search_is_not_an_attack():
+    told = []
+    w = network.AttackWatch(told.append)
+    scan = lambda port: [w.syn(f"10.0.0.{i}", port) for i in range(1, 100)]
+    w.expect(8443, 60)
+    scan(8443), w.check()
+    assert not told
+    scan(445), w.check()
+    assert told[0]["attack"] == "network_scan"
+
+
+def test_deleted_machine_asks_to_come_back(monkeypatch):
+    from crosslab_agent import agent
+    asked = []
+    a = agent.Agent.__new__(agent.Agent)
+    a.unknown, a.next_ask = False, 0.0
+    a.client = SimpleNamespace(ask_back=lambda v: asked.append(v) or True)
+    a._ask_back()
+    a._ask_back()  # not every minute
+    assert a.unknown and len(asked) == 1
+    b, f = _finder(monkeypatch, {"https://10.0.0.5:8443"})
+    b.unknown = True
+    f.called.set()
+    f.loop()  # an admin scans: ask again at once
+    assert b.next_ask == 0 and b.retried == 1 and b.client.server == "https://10.0.0.5:8443"
+
+
+def test_window_icon():
+    import base64, io
+    from PIL import Image
+    from crosslab_agent import brand
+    assert [Image.open(io.BytesIO(base64.b64decode(p))).size[0] for p in brand.pictures()] == list(brand.SIZES)
+    brand.set_icon(object())  # whatever goes wrong, the window must still open
+
+
+PACKS = {"version": "1", "languages": {"en": texts.EN, "km": {**texts.EN, "language_name": "ខ្មែរ", "form_problem": "បញ្ហា", "released": "ភ្ជាប់ហើយ"}}}
+
+
+def test_everyone_chooses_a_language(api):
+    from crosslab_agent import language
+    post = lambda path, body: httpx.post(f"{URL}/session{path}", json=body, headers={"X-CrossLab-Session": api.token}).json()
+    api.languages.packs = PACKS
+    assert post("/language", {"user": "sok", "language": "km"})["texts"]["form_problem"] == "បញ្ហា"
+    assert post("/language", {"user": "sok", "language": "xx"})["language"] == "km"
+    assert post("/language", {"user": "dara", "language": "en"})["language"] == "en"
+    assert language.Languages(api.agent).chosen == {"sok": "km", "dara": "en"}  # also after a restart
+    language.CHOSEN.unlink()
+
+    url = post("/draft", {"image": "QUJD", "user": "dara"})["url"]
+    page = httpx.get(url).text
+    assert ">Problem<" in page and page.index(">Send<") < page.index('name="lang"')
+    typed = {"title": 'x"><b>{{image}}[[form_send]]', "description": "\nline", "priority": "high", "lang": "km"}
+    page = httpx.post(url, data=typed).text
+    assert ">បញ្ហា<" in page and 'value="x&quot;&gt;&lt;b&gt;{{image}}[[form_send]]"' in page and '"high" selected' in page
+    assert 'value="1">' in page and page.count("QUJD") == 1  # the picture was unticked, and stays so
+    assert api.languages.of("dara")[0] == "km"
+
+
+def test_languages_are_fetched_once(tmp_path, monkeypatch):
+    from crosslab_agent import language
+    monkeypatch.setattr(language, "PACKS", tmp_path / "texts.json")
+    got = []
+    a = SimpleNamespace(policy={"texts_version": "1", "language": "lo", "texts": {"released": "ລາວ"}}, client=SimpleNamespace(get=lambda p: got.append(p) or SimpleNamespace(json=lambda: PACKS)))
+    l = language.Languages(a)
+    assert l.of("x") == ("lo", {"released": "ລາວ"})
+    l.refresh(); l.refresh()
+    assert got == ["/texts"] and language.Languages(a).names() == {"en": "English", "km": "ខ្មែរ"}
+
+
+def test_person_asks_for_an_update(monkeypatch):
+    from crosslab_agent import agent
+    ask = lambda reply, can=True: agent.Agent.check_update(SimpleNamespace(can_update=lambda: can, client=SimpleNamespace(post=reply)))
+    def down(*a): raise httpx.ConnectError("down")
+    assert ask(lambda *a: {"version": "9.0.0", "update": True}) == {"code": "update_started", "version": "9.0.0"}
+    assert ask(lambda *a: {"version": "1.0.0", "update": False})["code"] == "update_current"
+    assert ask(down)["code"] == "seat_no_server" and ask(down, can=False)["code"] == "update_by_it"
+
+
+def test_tray_language_menu(monkeypatch):
+    from crosslab_agent import session
+    s, sent = session.Session(), []
+    monkeypatch.setattr(s, "call", lambda path, body: sent.append((path, body["language"])) or {"texts": PACKS["languages"]["km"], "language": "km", "languages": {"en": "English", "km": "ខ្មែរ"}})
+    s.speak({"texts": None, "language": "en", "languages": {"en": "English", "km": "ខ្មែរ"}})
+    en, km = s.language_menu()
+    assert en.checked and not km.checked and km.text == "ខ្មែរ"
+    km(None)
+    assert sent == [("/session/language", "km")] and km.checked and texts.say(s.texts, "form_problem") == "បញ្ហា"
+
+
+def test_sleep_is_not_a_dead_watchdog(monkeypatch):
+    started, state = [], {"age": 4000, "up": True}
+    monkeypatch.setattr(watchdog, "INSTALLED", True)
+    monkeypatch.setattr(watchdog, "SELF_ALIVE", SimpleNamespace(exists=lambda: True))
+    monkeypatch.setattr(watchdog, "alive", lambda p: (1, state["age"]))
+    monkeypatch.setattr(watchdog, "pid_running", lambda pid: state["up"])
+    monkeypatch.setattr(watchdog, "spawn", lambda role, **k: started.append(k))
+    monkeypatch.setattr(watchdog, "_reported_at", 0.0)
+    monkeypatch.setattr(watchdog, "_silent", 0)
+    check = lambda: watchdog.check_watchdog(lambda e: None)
+    check()  # right after waking up
+    state["age"] = 1; check()
+    assert not started
+    state["age"] = 60
+    for _ in range(5): check()  # really stuck
+    assert started == [{"CROSSLAB_SPARE": "1"}]
+    monkeypatch.setattr(watchdog, "_reported_at", 0.0)
+    state.update(age=1, up=False); check()  # killed: at once
+    assert len(started) == 2
+
+
+@pytest.mark.skipif(store.SYSTEM == "windows", reason="signals")
+def test_only_one_watchdog_stays_and_the_installer_finds_all(tmp_path):
+    import os, shutil, subprocess, sys
+    home = tmp_path / "Cross Lab"
+    shutil.copytree(Path(watchdog.__file__).parent, home / "app/crosslab_agent", ignore=shutil.ignore_patterns("__pycache__"))
+    (home / "data").mkdir()
+    (home / "app/crosslab_agent/agent.py").write_text("import time\ndef main():\n    time.sleep(60)\n")
+    env = {**os.environ, "PYTHONPATH": str(home / "app"), "CROSSLAB_AGENT_HOME": str(home)}
+    start = lambda **k: subprocess.Popen([sys.executable, "-m", "crosslab_agent", "watchdog"], env={**env, **k}, cwd=home)
+    spare = start(CROSSLAB_SPARE="1")
+    time.sleep(1.5)
+    main = start()
+    assert spare.wait(10) == 0 and main.poll() is None  # the spare one makes room
+    again = start()
+    assert again.wait(10) == 0  # and there is never a second
+    (home / "data/watchdog.alive").unlink()
+    lost = start()  # one nobody keeps a record of
+    time.sleep(1)
+    assert main.poll() is None and lost.poll() is None
+    count = "from crosslab_agent import service as s; print(len(s._ours('watchdog')), len(s._ours('run')))"
+    ask = lambda code: subprocess.run([sys.executable, "-c", code], env=env, cwd=home, capture_output=True, text=True).stdout.split()
+    before = ask(count)
+    ask("from crosslab_agent import service as s; s.stop_processes()")
+    main.wait(5), lost.wait(5)
+    assert before[0] == "2" and int(before[1]) >= 1 and ask(count) == ["0", "0"]
+
+
+def test_neighbours_only_in_own_networks(monkeypatch):
+    import socket
+    from crosslab_agent import neighbours
+    monkeypatch.setattr(neighbours.psutil, "net_if_addrs", lambda: {"en0": [SimpleNamespace(family=socket.AF_INET, address="172.30.9.5")]})
+    assert [str(n) for n in neighbours.own_networks(["172.30.9.0/28", "10.0.0.0/24", "172.16.0.0/12", "8.8.8.0/24"])] == ["172.30.9.0/28"]
+    assert neighbours.parse("Interface: 172.30.9.5\n  172.30.9.1   4c-5e-0c-01-02-03  dynamic\n? (172.30.9.7) at (incomplete)") == {"172.30.9.1": "4c-5e-0c-01-02-03"}
+    monkeypatch.setattr(neighbours.time, "sleep", lambda s: None)
+    monkeypatch.setattr(neighbours, "Path", lambda p: SimpleNamespace(exists=lambda: False))
+    monkeypatch.setattr(neighbours, "run", lambda *a: SimpleNamespace(stdout="172.30.9.1 4c-5e-0c-01-02-03\n10.0.0.1 4c-5e-0c-01-02-04"))
+    monkeypatch.setattr(neighbours, "own_networks", lambda asked: [])
+    assert neighbours.scan({"networks": ["10.0.0.0/24"]})[0] == 1
+
+
+def test_the_server_scanning_is_not_an_attack():
+    seen = []
+    w = network.AttackWatch(seen.append)
+    w.scanner = {445}
+    for port in (445, 446):
+        for i in range(100):
+            w.syn(f"192.168.1.{i}", port)
+        w.check()
+        assert len(seen) == port - 445

@@ -5,16 +5,19 @@ This keeps honest people to their hours. It is not a wall against someone with a
 which is reported, and the agent brings it back."""
 from __future__ import annotations
 
+import getpass
 import sys
 import time
 
 import httpx
 
-from . import texts
+from . import brand, texts
 from .store import SESSION, SYSTEM, read_json
 
 BLUE, INK, MUTED, RED, GREEN, CARD, BACK = "#1677ff", "#1d232b", "#5d6875", "#b42332", "#14804a", "#ffffff", "#0b2545"
 CANNOT_SHOW = 3
+# Tk on Linux draws these letters side by side instead of joined, which nobody can read.
+UNREADABLE = ("km", "lo") if SYSTEM == "linux" else ()
 
 
 def call(path: str, body: dict) -> dict:
@@ -35,16 +38,13 @@ class Window:
         import tkinter as tk
         from tkinter import font
         self.tk, self.mode = tk, mode
+        brand.name_program()
         self.root = root = tk.Tk()
+        brand.set_icon(root)
         self.view, self.failed, self.seen_at = {}, 0, time.monotonic()
         self.poll(first=True)
-        # Tk on Linux draws Khmer letters side by side instead of joined, which nobody can read.
-        self.texts = None if SYSTEM == "linux" and self.view.get("language") == "km" else self.view.get("texts")
-        family = {"windows": {"km": "Khmer UI", "lo": "Leelawadee UI", "zh": "Microsoft YaHei UI"}.get(self.view.get("language"), "Segoe UI"), "macos": "Helvetica Neue"}.get(SYSTEM, "Noto Sans")
-        for name in ("TkDefaultFont", "TkTextFont"):
-            font.nametofont(name).configure(family=family, size=13)
-        self.big, self.title = font.Font(family=family, size=30, weight="bold"), font.Font(family=family, size=18, weight="bold")
-        self.bold = font.Font(family=family, size=13, weight="bold")
+        self.big, self.title, self.bold, self.small = (font.Font(size=n, weight=w) for n, w in ((30, "bold"), (18, "bold"), (13, "bold"), (11, "normal")))
+        self.use_language()
         root.title("CrossLab")
         root.configure(bg=BACK if mode == "lock" else CARD)
         self.card = tk.Frame(root, bg=CARD, padx=34, pady=28)
@@ -76,6 +76,40 @@ class Window:
         self.logo()
         self.show("home")
         root.after(1000, self.tick)
+
+    def use_language(self) -> None:
+        from tkinter import font
+        self.language = self.view.get("language", "en")
+        self.texts = None if self.language in UNREADABLE else self.view.get("texts")
+        family = {"windows": {"km": "Khmer UI", "lo": "Leelawadee UI", "zh": "Microsoft YaHei UI"}.get(self.language, "Segoe UI"), "macos": "Helvetica Neue"}.get(SYSTEM, "Noto Sans")
+        for name in ("TkDefaultFont", "TkTextFont"):
+            font.nametofont(name, root=self.root).configure(family=family, size=13)
+        for f in (self.big, self.title, self.bold, self.small):
+            f.configure(family=family)
+
+    def pick_language(self, lang: str) -> None:
+        try:
+            self.view.update(call("/session/language", {"user": getpass.getuser(), "language": lang}))
+        except (httpx.HTTPError, OSError, ValueError):
+            return
+        if self.mode == "lock":
+            self.last_name = self.name.get()
+        self.use_language()
+        self.show(self.page)
+
+    def language_row(self) -> None:
+        """Plain words side by side: a list that drops down would be closed by the sign-in screen, which keeps itself in front."""
+        names = {k: v for k, v in self.view.get("languages", {}).items() if k not in UNREADABLE}
+        if len(names) < 2:
+            return
+        row = self.tk.Frame(self.card, bg=CARD)
+        row.pack(anchor="w", pady=(16, 0))
+        for lang, name in names.items():
+            on = lang == self.language
+            w = self.tk.Label(row, text=name, font=self.small, bg=CARD, fg=BLUE if on else MUTED, cursor="hand2", takefocus=1, highlightthickness=1, highlightbackground=CARD, highlightcolor=INK)
+            for e in ("<Button-1>", "<Return>", "<space>"):
+                w.bind(e, lambda _, lang=lang: self.pick_language(lang))
+            w.pack(side="left", padx=(0, 10))
 
     def t(self, key: str, **v) -> str:
         return texts.say(self.texts, key, **v)
@@ -122,6 +156,7 @@ class Window:
         self.tk.Label(head, text=self.view.get("org", "CrossLab"), font=self.title, bg=CARD, fg=INK).pack(side="left")
         getattr(self, f"page_{page}")()
         self.note = self.label(note, color=GREEN if good else RED, pad=(12, 0))
+        self.language_row()
 
     def page_home(self) -> None:
         if self.mode == "lock":
@@ -151,6 +186,7 @@ class Window:
         elif self.view.get("left") is not None:
             self.button(self.t("seat_ask_more"), lambda: self.show("more"), main=True)
         self.button(self.t("seat_change_password"), lambda: self.show("password"))
+        self.button(self.t("menu_update"), self.update)
         self.button(self.t("seat_sign_out"), self.sign_out)
 
     def who(self) -> None:
@@ -224,6 +260,15 @@ class Window:
             self.poll()
             self.show("home", self.t("seat_asked"), good=True)
 
+    def update(self) -> None:
+        self.note.configure(text="…", fg=MUTED)
+        self.root.update_idletasks()
+        try:
+            r = call("/session/update", {})
+        except (httpx.HTTPError, OSError, ValueError):
+            r = {"code": "not_running"}
+        self.note.configure(text=self.t(r["code"], v=r.get("version", "")), fg=GREEN if r["code"] in ("update_current", "update_started") else RED)
+
     def sign_out(self) -> None:
         self.send("logout")
         self.root.destroy()
@@ -231,7 +276,7 @@ class Window:
     # ---------- time ----------
     def poll(self, first=False) -> None:
         try:
-            self.view, self.failed, self.seen_at = call("/session/seat/view", {}), 0, time.monotonic()
+            self.view, self.failed, self.seen_at = call("/session/seat/view", {"user": getpass.getuser()}), 0, time.monotonic()
         except (httpx.HTTPError, OSError, ValueError):
             if first:
                 raise SystemExit(1)
@@ -250,7 +295,8 @@ class Window:
             # The agent has been gone for a while: it is starting again, or was removed. Do not keep the desktop hostage.
             if self.mode == "lock" and (self.failed > 40 or not self.failed and not self.view.get("locked")):
                 return self.root.destroy()
-            if self.mode == "time" and self.page == "home" and self.view.get("person") != before:
+            if self.mode == "time" and self.page == "home" and (self.view.get("person"), self.view.get("language", "en")) != (before, self.language):
+                self.use_language()
                 self.show("home")
         self.draw_clock()
         self.root.after(1000, self.tick)

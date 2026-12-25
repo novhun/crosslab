@@ -18,7 +18,7 @@ from ..db import after_commit, as_dict, engine, get_db, now
 from ..models import (Alert, AppIcon, AuditLog, Command, Device, FileTransfer, IdlePeriod, InstalledSoftware, Job, MetricSample, NetworkHost,
                       Package, Script, SoftwareLicense, Ticket, TimeRequest, UsbDevice, UsbEvent, User)
 from ..security import admin, client_ip, need_audit, operator, report_viewer, viewer
-from ..services import anomaly, audit, bot, icons, ingest, notify, policy, productivity as work, router as mikrotik, settings, texts, updates
+from ..services import anomaly, audit, bot, icons, ingest, notify, policy, productivity as work, router as mikrotik, seats, settings, texts, updates
 from ..services.commands import is_online, queue, wake_device
 from ..services.hub import hub
 from ..services.migrate import status as db_status
@@ -414,7 +414,8 @@ def put_settings(section: str, body: dict, request: Request, user: User = Depend
     if section not in settings.SECTIONS:
         raise HTTPException(404, "Not found")
     before = settings.masked(db, section)
-    if section == "router" and before["enabled"] and body.get("enabled") is False:
+    # Also before another kind of router takes its place: afterwards nobody would remove what is on this one.
+    if section == "router" and before["enabled"] and (body.get("enabled") is False or body.get("kind", before["kind"]) != before["kind"]):
         try:
             mikrotik.clear(db)
         except mikrotik.RouterError as e:
@@ -425,6 +426,9 @@ def put_settings(section: str, body: dict, request: Request, user: User = Depend
         raise HTTPException(422, "; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors()))
     db.flush()
     after = settings.masked(db, section)
+    if section == "signin" and after["enabled"] and not seats.anybody(db):
+        db.rollback()
+        raise HTTPException(409, "Add a computer user first; without one nobody could open the computers")
     if section == "software":
         ingest.recheck_all_software(db)
     after_commit(db, hub.wake_all)

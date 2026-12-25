@@ -180,6 +180,8 @@ class Session:
         self.sees: list[str] | None = None  # unknown until the agent has answered
         self.clip_seen = ""
         self.texts: dict | None = None
+        self.language, self.languages = "en", {}
+        self.user = getpass.getuser()
         self.watched_by = ""     # who sees the screen right now
         self.stop_watching = False
         self.seat: dict = {}
@@ -198,16 +200,13 @@ class Session:
         return r.raise_for_status().json()
 
     def loop(self) -> None:
-        user, tracking, titles = getpass.getuser(), False, False
+        tracking, titles = False, False
         while True:
             try:
                 app = foreground_app() if tracking else ""
-                r = self.call("/session/sync", {"app": app, "title": window_title() if titles else "", "idle": idle_seconds(), "user": user})
+                r = self.call("/session/sync", {"app": app, "title": window_title() if titles else "", "idle": idle_seconds(), "user": self.user})
                 self.connected, tracking, titles, self.org = True, r["tracking"], r.get("titles", False), r["org"]
-                if r.get("texts") != self.texts:
-                    self.texts = r.get("texts")
-                    if self.icon:
-                        self.icon.update_menu()
+                self.speak(r)
                 if r.get("version", VERSION) != VERSION and not self.watched_by:
                     self.start_again()
                 self.show_seat(r.get("seat") or {})
@@ -219,6 +218,24 @@ class Session:
             except (httpx.HTTPError, OSError):
                 self.connected = False
             time.sleep(5)
+
+    def speak(self, r: dict) -> None:
+        now = r.get("texts"), r.get("language", "en"), r.get("languages", {})
+        if now != (self.texts, self.language, self.languages):
+            self.texts, self.language, self.languages = now
+            self.refresh_tray()
+
+    def language_menu(self):
+        import pystray
+
+        def item(lang, name):
+            def pick():
+                try:
+                    self.speak(self.call("/session/language", {"user": self.user, "language": lang}))
+                except (httpx.HTTPError, OSError):
+                    notify(texts.both(self.texts, "not_running"), self.icon)
+            return pystray.MenuItem(name, pick, checked=lambda _: self.language == lang, radio=True)
+        return [item(*x) for x in self.languages.items()]
 
     def both(self, key: str, sees: list[str], **values) -> str:
         """Like texts.both, for a sentence that ends in a list of what is monitored."""
@@ -352,9 +369,18 @@ class Session:
         except Exception:
             image = None
         try:
-            webbrowser.open(self.call("/session/draft", {"image": image})["url"])
+            webbrowser.open(self.call("/session/draft", {"image": image, "user": self.user})["url"])
         except (httpx.HTTPError, OSError):
             notify(texts.both(self.texts, "not_running"), self.icon)
+
+    def update(self, *_) -> None:
+        def ask():
+            try:
+                r = self.call("/session/update", {})
+                notify(texts.both(self.texts, r["code"], v=r.get("version", "")), self.icon)
+            except (httpx.HTTPError, OSError):
+                notify(texts.both(self.texts, "not_running"), self.icon)
+        threading.Thread(target=ask, daemon=True).start()  # the server may take a while; the menu must not hang
 
     def about(self, *_) -> None:
         more = "\n\n" + self.both("also_on", self.sees) if self.sees else ""
@@ -371,6 +397,9 @@ class Session:
                 pystray.MenuItem(lambda _: texts.say(self.texts, "menu_time"), self.my_time, visible=lambda _: bool(self.seat.get("person"))),
                 pystray.MenuItem(lambda _: texts.say(self.texts, "menu_about"), self.about),
                 pystray.MenuItem(lambda _: texts.say(self.texts, "remote_stop", by=self.watched_by), self.end_remote, visible=lambda _: bool(self.watched_by)),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem(lambda _: texts.both(self.texts, "menu_language").replace("\n", " / "), pystray.Menu(self.language_menu), visible=lambda _: len(self.languages) > 1),
+                pystray.MenuItem(lambda _: texts.say(self.texts, "menu_update"), self.update),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem(lambda _: f"{self.org} · {VERSION} · {'●' if self.connected else '○'}", None, enabled=False)))
             self.icon.run()

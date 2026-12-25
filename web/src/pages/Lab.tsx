@@ -1,4 +1,4 @@
-import { AimOutlined, CloseOutlined, CodeOutlined, FullscreenOutlined, HomeOutlined, SyncOutlined } from "@ant-design/icons";
+import { AimOutlined, CloseOutlined, CodeOutlined, FullscreenOutlined, HomeOutlined, SyncOutlined, UserOutlined } from "@ant-design/icons";
 import { Alert, Button, Input, Popconfirm, Progress, Select, Space, Switch, Tag, type InputRef } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -8,12 +8,15 @@ import { FormModal, useCan, useDepartments } from "../ui";
 import { page } from "../i18n";
 import { JobModal } from "./Jobs";
 import { RemoteButtons } from "./RemoteStart";
+import { SeatingModal } from "./Seating";
 
-const t = page("lab");
+const t = page("lab"), machineText = page("devices");
 
 const STATE_TEXT: Record<State, string> = { ok: t("normal"), warning: t("warning"), critical: t("critical"), blocked: t("cut_off"), offline: "Offline" };
 const LAYERS: [Layer, string][] = [["traffic", t("traffic")], ["heat", t("heat_cpu")], ["score", t("productivity")], ["labels", t("labels")]];
 const RANKED: State[] = ["ok", "warning", "critical"];
+
+const owners = (d: Row): string => (d.assigned?.length ? d.assigned.map((a: Row) => a.name).join(", ") : d.assigned_user ?? "");
 
 /** Live machines and network devices as things that stand in a room. */
 function useItems() {
@@ -38,7 +41,7 @@ function useItems() {
       const id = `d:${d.id}`;
       rows.set(id, d);
       items.push({
-        id, kind: server ? "server" : d.kind === "mobile" ? "device" : "pc", zone: server ? "server" : d.department_id ? `dept:${d.department_id}` : "none", name: d.name, sub: d.assigned_user || d.ip || d.os, online: d.online,
+        id, kind: server ? "server" : d.kind === "mobile" ? "device" : "pc", zone: server ? "server" : d.department_id ? `dept:${d.department_id}` : "none", name: d.name, person: d.person || undefined, sub: owners(d) ? `${t("assigned_to")}: ${owners(d)}` : d.ip || d.os, online: d.online,
         state: d.isolated ? "blocked" : !d.online ? "offline" : (worst.get(d.id) ?? "ok"), cpu: m.cpu, mem: m.mem, disk: m.disks?.length ? Math.max(...m.disks.map((x: Row) => x.percent)) : undefined,
         temp: m.temp, rate: d.online ? ((m.sent ?? 0) + (m.recv ?? 0)) / 60 : 0, score: scores.get(d.id),
       });
@@ -51,7 +54,7 @@ function useItems() {
     }
     const names: Record<string, string> = { server: t("servers_router"), none: t("no_department"), network: t("devices_without_an_agent"), ...Object.fromEntries(departments.map((d) => [`dept:${d.id}`, d.name])) };
     const order = ["server", ...departments.map((d) => `dept:${d.id}`), "none", "network"].filter((k) => items.some((i) => i.zone === k));
-    return { items, rows, order, names, ready: !!devices && !!net, router: !!net?.router_enabled };
+    return { items, rows, order, names, ready: !!devices && !!net, router: !!net?.router_can?.includes("block") };
   }, [devices, net, alerts, departments, work]);
 }
 
@@ -114,7 +117,7 @@ export default function Lab({ dark }: { dark: boolean }) {
       <div className="lab-view" ref={box} role="img" aria-label={t("3d_lab_of_online", { n: online, total: lab.items.length })} />
       <div className="lab-top">
         <div className="lab-bar">
-          <Select showSearch allowClear={false} value={null} optionFilterProp="label" placeholder={t("find_a_machine")} style={{ width: 210 }} getPopupContainer={() => shell.current!} onChange={(v: string | null) => v && open(v)} options={lab.items.map((i) => ({ value: i.id, label: `${i.name} · ${i.sub}` }))} />
+          <Select showSearch allowClear={false} value={null} optionFilterProp="label" placeholder={t("find_a_machine")} style={{ width: 210 }} getPopupContainer={() => shell.current!} onChange={(v: string | null) => v && open(v)} options={lab.items.map((i) => ({ value: i.id, label: [i.name, i.person, i.sub].filter(Boolean).join(" · ") }))} />
           <Button size="small" icon={<HomeOutlined />} onClick={() => { setOrbit(false); scene.current?.home(); }}>{t("all")}</Button>
           {lab.order.map((k) => <Button key={k} size="small" onClick={() => { setOrbit(false); scene.current?.goZone(k); }}>{lab.names[k]}</Button>)}
         </div>
@@ -124,8 +127,8 @@ export default function Lab({ dark }: { dark: boolean }) {
           <Button size="small" icon={<FullscreenOutlined />} aria-label={t("full_screen")} onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => null)} />
         </div>
       </div>
-      <div className="lab-bar lab-legend">{(Object.keys(COLORS) as State[]).map((s) => <span key={s}><i style={{ background: COLORS[s] }} />{STATE_TEXT[s]} <b>{lab.items.filter((i) => i.state === s).length}</b></span>)}</div>
-      {shown && !picked.includes(shown.id) && <div className="tip lab-tip" style={{ left: hover!.x + 14, top: hover!.y + 14 }}><b>{shown.name}</b><div><span>{STATE_TEXT[shown.state]}</span><span>{shown.sub}</span></div>{shown.cpu != null && <div><span>CPU {Math.round(shown.cpu)}%</span><span>RAM {Math.round(shown.mem ?? 0)}%</span></div>}</div>}
+      <div className="lab-bar lab-legend">{(Object.keys(COLORS) as State[]).map((s) => <span key={s}><i style={{ background: COLORS[s] }} />{STATE_TEXT[s]} <b>{lab.items.filter((i) => i.state === s).length}</b></span>)}<span><UserOutlined /> {t("in_use")} <b>{lab.items.filter((i) => i.person).length}</b></span></div>
+      {shown && !picked.includes(shown.id) && <div className="tip lab-tip" style={{ left: hover!.x + 14, top: hover!.y + 14 }}><b>{shown.name}</b><div><span>{STATE_TEXT[shown.state]}</span><span>{shown.sub}</span></div>{shown.person && <div><span>{t("using_it_now")}</span><b>{shown.person}</b></div>}{shown.cpu != null && <div><span>CPU {Math.round(shown.cpu)}%</span><span>RAM {Math.round(shown.mem ?? 0)}%</span></div>}</div>}
       {chosen.length === 1 && <One key={chosen[0].id} item={chosen[0]} row={lab.rows.get(chosen[0].id)!} router={lab.router} box={() => shell.current!} onFly={() => scene.current?.goItem(chosen[0].id)} onClose={() => setPicked([])} />}
       {chosen.length > 1 && <Many items={chosen} box={() => shell.current!} onClose={() => setPicked([])} />}
       {operator && <Console target={chosen.length === 1 ? chosen[0] : undefined} row={chosen.length === 1 ? lab.rows.get(chosen[0].id) : undefined} />}
@@ -139,6 +142,8 @@ const Bar = ({ name, v }: { name: string; v?: number }) => (v == null ? null : <
 function One({ item, row, router, box, onFly, onClose }: { item: Item; row: Row; router: boolean; box: () => HTMLElement; onFly: () => void; onClose: () => void }) {
   const act = useAct();
   const operator = useCan("operator");
+  const admin = useCan("admin");
+  const [seating, setSeating] = useState(false);
   const [ask, setAsk] = useState<"isolate" | "screenshot" | "block" | "message" | null>(null);
   const [job, setJob] = useState(false);
   const agent = item.id.startsWith("d:");
@@ -149,7 +154,8 @@ function One({ item, row, router, box, onFly, onClose }: { item: Item; row: Row;
   return (
     <aside className="lab-panel" aria-label={item.name}>
       <header><div><b>{item.name}</b><Tag color={COLORS[item.state]}>{STATE_TEXT[item.state]}</Tag></div><Space size={4}><Button size="small" type="text" icon={<AimOutlined />} aria-label={t("look_closer")} onClick={onFly} /><Button size="small" type="text" icon={<CloseOutlined />} aria-label={t("close")} onClick={onClose} /></Space></header>
-      <p>{agent ? `${row.os} ${row.os_version}` : row.vendor || row.mac}<br />{row.ip}{row.assigned_user && ` · ${row.assigned_user}`}</p>
+      <p>{agent ? `${row.os} ${row.os_version}` : row.vendor || row.mac}<br />{row.ip}</p>
+      {agent && <p>{item.online && <><UserOutlined /> {item.person ? <>{t("using_it_now")}: <b>{item.person}</b></> : t("nobody_is_using_it")}<br /></>}{owners(row) && <>{t("assigned_to")}: {owners(row)}</>}</p>}
       {agent && !phone && item.online && <>
         <Bar name="CPU" v={item.cpu} /><Bar name="RAM" v={item.mem} /><Bar name="Disk" v={item.disk} />
         <p>↑ {bytes(m.sent)} · ↓ {bytes(m.recv)} {t("per_minute")}{m.temp != null && ` · ${Math.round(m.temp)}°C`}{item.score != null && <><br />{t("productivity_today")}: {item.score}%</>}</p>
@@ -172,6 +178,7 @@ function One({ item, row, router, box, onFly, onClose }: { item: Item; row: Row;
         </> : <Button size="small" onClick={() => run("wake").catch(() => null)}>{t("wake_up")}</Button>}
         <Button size="small" onClick={() => setJob(true)}>{t("script_install")}</Button>
       </Space>}
+      {admin && agent && !phone && <p style={{ margin: "10px 0" }}><Button size="small" icon={<UserOutlined />} onClick={() => setSeating(true)}>{machineText("users_and_sign_in")}</Button></p>}
       {operator && !agent && (row.blocked ? <Button size="small" type="primary" onClick={() => act.mutate({ path: `/hosts/${row.id}/unblock` })}>{t("unblock")}</Button>
         : <Button size="small" danger disabled={!router || row.protected} onClick={() => setAsk("block")}>{t("block_internet")}</Button>)}
       {!agent && !router && <p className="stat-label">{t("connect_the_router_first_to_block")}</p>}
@@ -179,6 +186,7 @@ function One({ item, row, router, box, onFly, onClose }: { item: Item; row: Row;
       <FormModal title={{ isolate: t("cut_off_the_network"), screenshot: t("take_a_screenshot"), block: t("block_internet"), message: t("send_a_message") }[ask ?? "message"]} row={ask ? {} : null} onClose={() => setAsk(null)} okText={t("continue")}
         fields={ask === "message" ? [{ name: "text", label: t("message"), type: "area", required: true }] : [{ name: "reason", label: t("reason"), required: true, help: ask === "screenshot" ? t("the_person_at_the_machine_sees") : undefined }]}
         onSave={(v) => (ask === "message" ? run("message", v) : act.mutateAsync({ path: ask === "block" ? `/hosts/${row.id}/block` : `/devices/${row.id}/${ask}`, body: v, ok: t("sent_2") }))} />
+      {seating && <SeatingModal devices={[row]} onClose={() => setSeating(false)} />}
       {job && <JobModal deviceIds={[row.id]} onClose={() => setJob(false)} />}
     </aside>
   );

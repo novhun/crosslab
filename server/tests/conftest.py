@@ -15,6 +15,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import agent_app, app  # noqa: E402
 from app.routers import auth  # noqa: E402
+from app.services import locate  # noqa: E402
+
+locate.send = lambda ips, data: len(ips)  # tests must not send anything to the real network
 
 PW = "test-only-password"
 H = {"X-CrossLab": "1"}

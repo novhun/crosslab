@@ -42,7 +42,6 @@
   "alert_about_new_devices": "Cảnh báo khi có thiết bị mới",
   "block_new_devices_automatically": "Tự động chặn thiết bị mới (cần router)",
   "careful_a_colleagues_new_phone_is": "Cẩn thận: điện thoại mới của đồng nghiệp cũng bị chặn cho đến khi bạn bỏ chặn.",
-  "blocks_internet_access_limits": "Chặn Internet, giới hạn tốc độ và chặn trang web cho thiết bị không có agent. CrossLab chỉ đụng đến các quy tắc do nó tạo (ghi chú bắt đầu bằng crosslab:). README hướng dẫn cách chuẩn bị router.",
   "address": "Địa chỉ",
   "certificate_sha_256": "SHA-256 của chứng chỉ",
   "press_save_and_test_to_see_it_and": "Nhấn «Lưu và thử» để xem, và đối chiếu trên router trước khi nhập vào đây",
@@ -102,5 +101,18 @@
   "allow_remote_screens": "Cho phép màn hình từ xa (IT và quản trị viên)",
   "ask_before_screen": "Hỏi người dùng trước khi hiện màn hình",
   "ask_before_screen_help": "Tắt: họ chỉ được thông báo. Dùng cho máy phòng lab không có người dùng cố định, và hãy thông báo bằng văn bản.",
-  "require_2fa": "Bắt buộc đăng nhập hai bước khi truy cập từ xa"
+  "require_2fa": "Bắt buộc đăng nhập hai bước khi truy cập từ xa",
+  "server_addresses": "Địa chỉ khác của máy chủ này",
+  "server_addresses_help": "Cho agent ở mạng khác: địa chỉ VPN, hoặc tên công khai có cổng chuyển tiếp tới máy chủ này, ví dụ 10.8.0.1, crosslab.example.com:8443. Agent nhận chúng khi đang kết nối.",
+  "kind_of_router": "Loại router",
+  "address_of_the_controller": "Địa chỉ controller",
+  "omada_client_id_help": "Để trống khi dùng API key (controller 6.4 trở lên)",
+  "meraki_network_help": "Để trống rồi bấm Lưu và thử để xem các mạng mà key này dùng được",
+  "router_note": "Không bắt buộc: quét không cần router. Bật để chặn thiết bị không có agent. Router gia đình của nhà mạng hoặc mua ở cửa hàng (Huawei, ZTE, TP-Link Archer, Tenda, D-Link, ASUS, Xiaomi) phần lớn không có giao diện cho việc này.",
+  "router_mikrotik": "Xem, chặn, giới hạn tốc độ thiết bị và chặn trang web. CrossLab chỉ động đến các quy tắc do chính nó tạo (ghi chú bắt đầu bằng crosslab:).",
+  "router_omada": "Xem và chặn thiết bị. Cần Omada controller; tạo Client credential trong Open API. Archer và Deco không có tính năng này.",
+  "router_unifi": "Xem và chặn thiết bị. Cần UniFi OS console; tạo API key trong Integrations.",
+  "router_meraki": "Xem và chặn thiết bị qua đám mây của Cisco. Tạo API key trong hồ sơ Meraki của bạn.",
+  "router_iosxe": "Chỉ xem thiết bị. Hãy bật RESTCONF trên router trước.",
+  "router_snmp": "Chỉ xem thiết bị. Dành cho router và switch doanh nghiệp của mọi hãng: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE và các hãng khác. Bật SNMP v2c trên router ở chế độ chỉ đọc và chỉ cho phép máy chủ này, vì tên community được gửi không mã hóa."
 }

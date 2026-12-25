@@ -25,5 +25,7 @@
   "end_reason": "结束原因",
   "transcript": "终端记录",
   "length": "时长",
-  "full_screen": "全屏"
+  "full_screen": "全屏",
+  "machine_did_not_answer": "机器没有响应。它可能处于睡眠、已关机或代理已停止。请在机器页面查看最后在线时间，然后重试。",
+  "nobody_at_desktop": "此机器没有可显示的桌面：无人登录，或 CrossLab 托盘程序未运行。"
 }

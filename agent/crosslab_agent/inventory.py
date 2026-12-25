@@ -6,6 +6,7 @@ import os
 import platform
 import plistlib
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -248,22 +249,27 @@ def battery_health() -> float | None:
 
 
 class Metrics:
-    """Slow readings (battery, temperature on Windows) are refreshed every ten minutes."""
+    """Slow readings (battery, temperature on Windows) are refreshed every ten minutes, in the background: on a busy
+    machine they take minutes, and the heartbeat must not wait for them."""
 
     def __init__(self):
         psutil.cpu_percent()
         self.base = self._net()
-        self.slow, self.slow_at = {}, 0.0
+        self.slow, self.slow_at = {"battery_health": None, "win_temp": None}, 0.0
 
     @staticmethod
     def _net() -> tuple[int, int]:
         nics = [v for k, v in psutil.net_io_counters(pernic=True).items() if not k.lower().startswith(("lo", "loopback", "utun", "docker", "br-", "veth", "tun", "tap", "wg"))]
         return sum(n.bytes_sent for n in nics), sum(n.bytes_recv for n in nics)
 
+    def _read_slow(self) -> None:
+        self.slow = {"battery_health": battery_health(), "win_temp": temperature() if SYSTEM == "windows" else None}
+
     def read(self) -> tuple[dict, tuple[int, int]]:
         """(metrics, net counters). Call delivered(counters) once the server has them, so traffic during an outage is not lost."""
         if time.time() - self.slow_at > 600:
-            self.slow, self.slow_at = {"battery_health": battery_health(), "win_temp": temperature() if SYSTEM == "windows" else None}, time.time()
+            self.slow_at = time.time()
+            threading.Thread(target=self._read_slow, daemon=True, name="slow metrics").start()
         net = self._net()
         b = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
         return {"cpu": psutil.cpu_percent(), "mem": psutil.virtual_memory().percent, "disks": disks(), "temp": self.slow["win_temp"] if SYSTEM == "windows" else temperature(),

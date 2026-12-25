@@ -25,5 +25,7 @@
   "end_reason": "Kết thúc vì",
   "transcript": "Bản ghi terminal",
   "length": "Thời lượng",
-  "full_screen": "Toàn màn hình"
+  "full_screen": "Toàn màn hình",
+  "machine_did_not_answer": "Máy không trả lời. Máy có thể đang ngủ, đã tắt hoặc agent đã dừng. Hãy xem lần cuối thấy máy trên trang máy rồi thử lại.",
+  "nobody_at_desktop": "Máy này không có màn hình để xem: chưa ai đăng nhập, hoặc biểu tượng CrossLab chưa chạy ở đó."
 }

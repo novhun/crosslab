@@ -82,5 +82,12 @@
   "seat_weak_password": "សូមជ្រើសពាក្យសម្ងាត់ផ្សេង យ៉ាងតិច ៨ តួ។",
   "seat_already_asked": "អ្នកបានស្នើរួចហើយ។ សូមរង់ចាំចម្លើយ។",
   "seat_too_many": "អ្នកបានស្នើច្រើនដងពេកថ្ងៃនេះ។",
-  "seat_no_server": "ភ្ជាប់ទៅ server មិនបាន។ សូមព្យាយាមម្តងទៀត។"
+  "seat_no_server": "ភ្ជាប់ទៅ server មិនបាន។ សូមព្យាយាមម្តងទៀត។",
+  "seat_not_here": "អ្នកមិនត្រូវបានចាត់ឱ្យប្រើកុំព្យូទ័រនេះទេ។ សូមប្រើកុំព្យូទ័ររបស់អ្នក ឬសួរផ្នែក IT។",
+  "language_name": "ខ្មែរ",
+  "menu_language": "ភាសា",
+  "menu_update": "ពិនិត្យ update",
+  "update_current": "អ្នកមាន version ថ្មីបំផុតហើយ ({v})។",
+  "update_started": "កំពុងដំឡើង version {v}។ CrossLab នឹងចាប់ផ្តើមឡើងវិញដោយខ្លួនឯងក្នុងប្រហែលមួយនាទី។",
+  "update_by_it": "CrossLab នេះត្រូវបាន update ដោយផ្នែក IT។"
 }

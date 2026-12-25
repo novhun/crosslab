@@ -48,5 +48,6 @@
   "never_cut_off_automatically": "Never cut off automatically",
   "for_servers_or_backup_machines": "For servers or backup machines that upload a lot",
   "the_person_at_the_machine_sees": "The person at the machine sees this, and it is logged.",
-  "only_the_crosslab_server_stays": "Only the CrossLab server stays reachable."
+  "only_the_crosslab_server_stays": "Only the CrossLab server stays reachable.",
+  "users_and_sign_in": "Users & sign-in"
 }

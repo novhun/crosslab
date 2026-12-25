@@ -48,5 +48,6 @@
   "never_cut_off_automatically": "Không bao giờ tự động ngắt mạng",
   "for_servers_or_backup_machines": "Dành cho máy chủ hoặc máy sao lưu thường tải lên nhiều",
   "the_person_at_the_machine_sees": "Người đang dùng máy sẽ thấy nội dung này, và nó được ghi lại.",
-  "only_the_crosslab_server_stays": "Chỉ còn truy cập được máy chủ CrossLab."
+  "only_the_crosslab_server_stays": "Chỉ còn truy cập được máy chủ CrossLab.",
+  "users_and_sign_in": "Người dùng & đăng nhập"
 }

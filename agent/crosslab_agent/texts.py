@@ -90,6 +90,13 @@ EN = {
     "seat_already_asked": "You have already asked. Please wait for the answer.",
     "seat_too_many": "You have asked too often today.",
     "seat_no_server": "The server cannot be reached. Please try again.",
+    "seat_not_here": "You are not assigned to this computer. Please use your own, or ask IT.",
+    "language_name": "English",
+    "menu_language": "Language",
+    "menu_update": "Check for updates",
+    "update_current": "You have the newest version ({v}).",
+    "update_started": "Version {v} is being installed. CrossLab restarts by itself in about a minute.",
+    "update_by_it": "This copy of CrossLab is updated by IT.",
 }
 
 
@@ -105,7 +112,7 @@ def both(texts: dict | None, key: str, **values) -> str:
     return own if own == en else f"{own}\n{en}"
 
 
-def label(texts: dict | None, key: str) -> str:
-    """On one line, safe inside HTML."""
+def label(texts: dict | None, key: str, alone=False) -> str:
+    """On one line, safe inside HTML. alone: for someone who chose the language, without English next to it."""
     own, en = say(texts, key), EN[key]
-    return html.escape(own if own == en else f"{own} / {en}")
+    return html.escape(own if own == en or alone else f"{own} / {en}")

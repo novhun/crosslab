@@ -42,7 +42,6 @@
   "alert_about_new_devices": "有新设备时警报",
   "block_new_devices_automatically": "自动阻止新设备（需要路由器）",
   "careful_a_colleagues_new_phone_is": "注意：同事的新手机也会被阻止，直到您解除。",
-  "blocks_internet_access_limits": "为没有代理程序的设备阻止上网、限速和屏蔽网站。CrossLab 只会改动自己创建的规则（注释以 crosslab: 开头）。路由器准备步骤见 README。",
   "address": "地址",
   "certificate_sha_256": "证书 SHA-256",
   "press_save_and_test_to_see_it_and": "点击“保存并测试”查看，并在路由器上核对后再填入",
@@ -102,5 +101,18 @@
   "allow_remote_screens": "允许远程屏幕（IT 和管理员）",
   "ask_before_screen": "显示屏幕前先询问使用者",
   "ask_before_screen_help": "关闭时：仅通知使用者。适用于没有固定使用者的机房电脑，并请书面告知。",
-  "require_2fa": "远程访问必须启用两步登录"
+  "require_2fa": "远程访问必须启用两步登录",
+  "server_addresses": "此服务器的其他地址",
+  "server_addresses_help": "供其他网络中的代理使用：VPN 地址，或端口已转发到此服务器的公共名称，例如 10.8.0.1, crosslab.example.com:8443。代理在连接期间获取这些地址。",
+  "kind_of_router": "路由器类型",
+  "address_of_the_controller": "控制器地址",
+  "omada_client_id_help": "使用 API 密钥时留空（控制器 6.4 或更高版本）",
+  "meraki_network_help": "留空并按“保存并测试”，即可查看此密钥可用的网络",
+  "router_note": "可选：扫描无需路由器。开启后可阻止没有代理的设备。运营商或商店的家用路由器（华为、中兴、TP-Link Archer、腾达、D-Link、华硕、小米）大多没有此类接口。",
+  "router_mikrotik": "可查看、阻止设备并限速，还可阻止网站。CrossLab 只会改动自己创建的规则（注释以 crosslab: 开头）。",
+  "router_omada": "可查看和阻止设备。需要 Omada 控制器，并在其 Open API 中创建 Client 凭据。Archer 和 Deco 不支持。",
+  "router_unifi": "可查看和阻止设备。需要 UniFi OS 控制台，并在 Integrations 中创建 API 密钥。",
+  "router_meraki": "通过 Cisco 云查看和阻止设备。请在 Meraki 个人资料中创建 API 密钥。",
+  "router_iosxe": "仅查看设备。请先在路由器上启用 RESTCONF。",
+  "router_snmp": "仅查看设备。适用于各品牌的商用路由器和交换机：Cisco、TP-Link、华为、D-Link、锐捷、HPE 等。请在路由器上以只读方式启用 SNMP v2c，并只允许此服务器访问，因为团体名以明文发送。"
 }

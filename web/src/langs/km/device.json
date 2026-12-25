@@ -48,5 +48,6 @@
   "never_cut_off_automatically": "កុំផ្តាច់បណ្តាញដោយស្វ័យប្រវត្តិ",
   "for_servers_or_backup_machines": "សម្រាប់ server ឬម៉ាស៊ីន backup ដែល upload ច្រើនជាធម្មតា",
   "the_person_at_the_machine_sees": "អ្នកប្រើម៉ាស៊ីននឹងឃើញមូលហេតុនេះ ហើយវាត្រូវបានកត់ត្រា។",
-  "only_the_crosslab_server_stays": "ម៉ាស៊ីននឹងភ្ជាប់បានតែ server CrossLab ប៉ុណ្ណោះ។"
+  "only_the_crosslab_server_stays": "ម៉ាស៊ីននឹងភ្ជាប់បានតែ server CrossLab ប៉ុណ្ណោះ។",
+  "users_and_sign_in": "អ្នកប្រើ និងការ login"
 }

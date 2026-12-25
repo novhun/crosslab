@@ -1,4 +1,5 @@
-"""Controls the internet access of machines without an agent, on a MikroTik router (RouterOS 7 REST API).
+"""Controls the internet access of machines without an agent, on the router: MikroTik (RouterOS 7
+REST API) here, other makers in vendors.py.
 
 The database says what should be true and sync() makes the router match, so a restarted router, a changed
 IP address or a rule that starts at noon all end up right by themselves. Only entries whose comment starts
@@ -9,7 +10,7 @@ import logging
 import socket
 import ssl
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,8 @@ from . import settings
 log = logging.getLogger("crosslab.router")
 TAG = "crosslab"
 RAW, QUEUE, DNS, CONNECTIONS = "/ip/firewall/raw", "/queue/simple", "/ip/dns/static", "/ip/firewall/connection"
+# What CrossLab can do with each. "read": who is on the network, with MAC addresses.
+CAN = {"mikrotik": ("read", "block", "limit", "dns"), "omada": ("read", "block"), "unifi": ("read", "block"), "meraki": ("read", "block"), "iosxe": ("read",), "snmp": ("read",)}
 _lock = threading.Lock()
 _wake = threading.Event()
 
@@ -56,9 +59,9 @@ def _context(c) -> ssl.SSLContext:
 
 
 class Client:
-    def __init__(self, c):
+    def __init__(self, c, base="/rest", auth=(), headers=None):
         try:
-            self.http = httpx.Client(base_url=c.url + "/rest", auth=(c.username, c.password), verify=_context(c), timeout=15, trust_env=False)
+            self.http = httpx.Client(base_url=c.url + base, auth=(c.username, c.password) if auth == () else auth, headers=headers, verify=_context(c), timeout=15, trust_env=False)
         except OSError as e:
             raise RouterError(f"The router did not answer: {e}")
 
@@ -78,20 +81,40 @@ class Client:
         except httpx.HTTPError as e:
             raise RouterError(f"The router did not answer: {type(e).__name__}")
         if r.status_code == 401:
-            raise RouterError("The router refused the username or password")
+            raise RouterError("The router refused the username, password or key")
         if r.status_code >= 400:
             try:
                 d = r.json()
-                text = d.get("detail") or d.get("message")
-            except ValueError:
+                text = d.get("detail") or d.get("message") or d.get("errors") or ""
+            except (ValueError, AttributeError):
                 text = ""
             raise RouterError(f"The router answered {r.status_code}: {text}"[:250])
-        return r.json() if r.content else None
+        try:
+            return r.json() if r.content else None
+        except ValueError:  # a sign-in page, for example
+            raise RouterError("Something answers at this address, but not the interface CrossLab needs. Check the address and the kind of router.")
+
+    def info(self) -> str:
+        d = self.call("GET", "/system/resource")
+        return f"{d.get('board-name', 'MikroTik')}, RouterOS {d.get('version', '?')}"
 
 
-def connect(db: Session) -> Client | None:
+def can(db: Session) -> tuple[str, ...]:
     c = settings.get(db, "router")
-    return Client(c) if c.enabled and c.url else None
+    return CAN[c.kind] if c.enabled and c.url else ()
+
+
+def open_router(c):
+    from .vendors import KINDS
+    try:
+        return KINDS.get(c.kind, Client)(c)
+    except (KeyError, TypeError, AttributeError) as e:
+        raise RouterError(f"The answer was not understood ({type(e).__name__}). Check the address and the kind of router.")
+
+
+def connect(db: Session):
+    c = settings.get(db, "router")
+    return open_router(c) if c.enabled and c.url else None
 
 
 def test(db: Session) -> str:
@@ -99,9 +122,9 @@ def test(db: Session) -> str:
     if not c.url:
         raise RouterError("Enter the router's address first")
     try:
-        with Client(c) as r:
-            info = r.call("GET", "/system/resource")
-            return f"{info.get('board-name', 'MikroTik')}, RouterOS {info.get('version', '?')}"
+        with open_router(c) as r:
+            info, n = r.info(), len(_neighbours(r))
+            return f"{info} · {n} devices"
     except RouterError as e:
         if "not trusted" not in str(e):
             raise
@@ -119,6 +142,16 @@ def neighbours(db: Session) -> list[dict]:
     if not r:
         return []
     with r:
+        return _neighbours(r)
+
+
+def _neighbours(r) -> list[dict]:
+    if not isinstance(r, Client) or type(r) is not Client:
+        try:
+            return [{**n, "hostname": n["hostname"][:255]} for n in r.neighbours()]
+        except (KeyError, TypeError, AttributeError) as e:
+            raise RouterError(f"The answer was not understood ({type(e).__name__})")
+    else:
         out = {}
         for a in r.call("GET", "/ip/arp"):
             if a.get("mac-address") and a.get("complete", "true") == "true" and a.get("status") not in ("failed", "incomplete"):
@@ -175,6 +208,8 @@ def _same(have: dict, want: dict) -> bool:
 def sync(db: Session) -> dict | None:
     """Makes the router match the database. None: no router is connected."""
     with _lock:
+        if settings.get(db, "router").kind != "mikrotik":
+            return _sync_blocks(db)
         want = desired(db)
         ips = {h.mac: h.ip for h in db.scalars(select(NetworkHost).where(NetworkHost.blocked.is_(True)))}
         out = {"at": now().isoformat() + "Z", "error": None, "blocked": len(want[RAW]), "limited": len(want[QUEUE]), "websites": len(want[DNS])}
@@ -205,6 +240,41 @@ def sync(db: Session) -> dict | None:
         return out
 
 
+def _sync_blocks(db: Session, wanted: set[str] | None = None) -> dict | None:
+    """The other makers' lists of blocked devices have no room for a comment, so CrossLab remembers which ones are its own.
+    Everything is sent again once an hour, in case someone changed it there."""
+    c = settings.get(db, "router")
+    if not c.enabled or not c.url:
+        return None
+    out = {"at": now().isoformat() + "Z", "error": None, "blocked": 0, "limited": 0, "websites": 0}
+    if "block" not in CAN[c.kind]:
+        return out
+    want = {h.mac for h in db.scalars(select(NetworkHost).where(NetworkHost.blocked.is_(True))) if ":" in h.mac} if wanted is None else wanted
+    row, key = db.get(Setting, "router_blocks"), f"{c.kind} {c.url} {c.site}"
+    known = row.value if row and row.value.get("router") == key else {"macs": [], "at": ""}
+    have, again = set(known["macs"]), known["at"] < (now() - timedelta(hours=1)).isoformat()
+    todo = [(m, False) for m in sorted(have - want)] + [(m, True) for m in sorted(want if again else want - have)]
+    out["blocked"] = len(want)
+    if not todo:
+        return out
+    db.rollback()  # no open transaction while the router answers
+    try:
+        with open_router(c) as r:
+            for mac, on in todo:
+                r.block(mac, on)
+                (have.add if on else have.discard)(mac)
+        at = now().isoformat()
+    except RouterError as e:
+        out["error"], at = str(e), known["at"]
+    value = {"router": key, "macs": sorted(have), "at": at}
+    row = db.get(Setting, "router_blocks")
+    if row:
+        row.value = value
+    else:
+        db.add(Setting(key="router_blocks", value=value))
+    return out
+
+
 def _drop_connections(r: Client, ip: str) -> None:
     """Open connections may be on the router's fast path, which skips the firewall; end them."""
     if not ip:
@@ -219,6 +289,12 @@ def _drop_connections(r: Client, ip: str) -> None:
 
 def clear(db: Session) -> None:
     """Before the router is disconnected in Settings: take back everything CrossLab put there."""
+    if settings.get(db, "router").kind != "mikrotik":
+        with _lock:
+            out = _sync_blocks(db, set())
+        if out and out["error"]:
+            raise RouterError(out["error"])
+        return
     r = connect(db)
     if not r:
         return

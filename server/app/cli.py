@@ -9,6 +9,25 @@ import sys
 from .config import ROOT_DIR, config, version
 
 
+async def renew(servers):
+    """This computer got another address, or the certificate gets old: new connections get the new one, without a restart."""
+    from pathlib import Path
+
+    from .services import pki
+    used = Path(pki.server_cert()[0]).read_bytes()
+    while True:
+        await asyncio.sleep(20)
+        try:
+            crt, key = await asyncio.to_thread(pki.server_cert)
+            if (new := Path(crt).read_bytes()) != used:
+                for s in servers:
+                    s.config.ssl.load_cert_chain(crt, key)
+                used = new
+                print(f"This computer has another address now. Agents: {config.agent_url}", flush=True)
+        except Exception as e:  # tried again in 20 seconds
+            print(f"The server certificate could not be renewed: {e}", file=sys.stderr, flush=True)
+
+
 async def serve():
     import uvicorn
 
@@ -31,10 +50,12 @@ async def serve():
         servers.append(uvicorn.Server(uvicorn.Config(mobile_app, host=config.agent_host, port=config.mobile_port, **common, lifespan="off", **own)))
     print(f"CrossLab {version()}\n  Dashboard  {'https' if config.admin_tls else 'http'}://{config.admin_host}:{config.admin_port}\n  Agents     {config.agent_url}" + (f"\n  Phones     {config.mobile_link}" if config.mobile_port else ""), flush=True)
     tasks = [asyncio.create_task(s.serve()) for s in servers]
+    renewal = asyncio.create_task(renew([s for s in servers if s.config.ssl_certfile == crt]))
     await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     # uvicorn handles Ctrl+C per server, so when one stops the other must follow.
     for s in servers:
         s.should_exit = True
+    renewal.cancel()
     await asyncio.gather(*tasks)
 
 

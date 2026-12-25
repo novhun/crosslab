@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from .store import DATA, HOME, PUBLIC, SYSTEM, run
@@ -89,7 +91,11 @@ def install() -> None:
         _check(run(["launchctl", "bootstrap", "system", str(DAEMON)]))
         uid = os.stat("/dev/console").st_uid
         if uid:
-            run(["launchctl", "bootstrap", f"gui/{uid}", str(SESSION_AGENT)])
+            run(["launchctl", "bootout", f"gui/{uid}/{LABEL}.session"])  # or it would keep the path of an older version
+            for _ in range(10):  # stopping takes a moment
+                if run(["launchctl", "bootstrap", f"gui/{uid}", str(SESSION_AGENT)]).returncode == 0:
+                    break
+                time.sleep(0.5)
     else:
         import winreg
         _check(run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", TASK], env={**os.environ, "CL_PY": sys.executable, "CL_APP": str(HOME / "app")}))
@@ -99,7 +105,7 @@ def install() -> None:
         pythonw = Path(sys.executable).with_name("pythonw.exe")
         with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
             winreg.SetValueEx(k, "CrossLab", 0, winreg.REG_SZ, f'"{pythonw}" "{launcher}"')
-        subprocess.Popen(["explorer.exe", str(launcher)])  # starts it as the signed-in user, without admin rights
+        # The agent starts the tray app itself, as the signed-in user, as soon as it sees that none is running.
 
 
 SESSION_TASK = r"""
@@ -155,14 +161,95 @@ def uninstall() -> None:
     network.write_hosts([], None)
 
 
+def pause() -> None:
+    """Before installing over an older version: its watchdog would put the old files back. install() starts everything again."""
+    if SYSTEM == "windows":
+        run(["powershell", "-NoProfile", "-Command", "Disable-ScheduledTask 'CrossLab Agent'; Stop-ScheduledTask 'CrossLab Agent'"])
+    elif SYSTEM == "macos":
+        run(["launchctl", "bootout", f"system/{LABEL}"])
+    elif UNIT.exists():
+        run(["systemctl", "stop", "crosslab-agent"])
+    elif OPENRC.exists():
+        run(["rc-service", "crosslab-agent", "stop"])
+    CRON.unlink(missing_ok=True)
+    stop_processes()
+    _stop_tray()
+
+
+def _stop_tray() -> None:
+    """The tray app of everyone who is signed in: Windows does not let its files be replaced while it runs."""
+    try:
+        import psutil
+    except ImportError:  # the installer without libraries of its own only replaces .py files
+        return
+    ours = {os.getpid(), *(p.pid for p in psutil.Process().parents())}
+    for p in psutil.process_iter(["pid", "cmdline"]):
+        line = " ".join(p.info["cmdline"] or [])
+        if p.info["pid"] in ours or not ("crosslab_agent session" in line or "crosslab_agent window" in line or str(HOME / "app" / "session.pyw") in line):
+            continue
+        try:
+            p.kill()
+            p.wait(5)
+        except (psutil.Error, OSError):
+            pass
+
+
+def _ours(role: str) -> list[int]:
+    """Every process of this installation with that role, also those nobody keeps a record of. Without psutil: the installer may not have it."""
+    if SYSTEM == "windows":
+        out = run(["powershell", "-NoProfile", "-Command", f"Get-CimInstance Win32_Process | Where-Object {{ $_.CommandLine -match '-m crosslab_agent {role}\\s*$' }} | ForEach-Object {{ $_.ProcessId }}"]).stdout
+        found = [int(x) for x in out.split() if x.isdigit()]
+    elif SYSTEM == "macos":
+        found = [int(line.split(None, 1)[0]) for line in run(["ps", "-axwwEo", "pid=,command="]).stdout.splitlines()
+                 if re.search(rf"-m crosslab_agent {role}( |$)", line) and re.search(rf"CROSSLAB_AGENT_HOME={re.escape(str(HOME))}( \w+=|\s*$)", line)]
+    else:
+        found = []
+        for p in Path("/proc").glob("[0-9]*"):
+            try:
+                # The same namespace, or on a Docker host this would end the agents inside containers.
+                if ((p / "cmdline").read_bytes().rstrip(b"\0").endswith(f"-m\0crosslab_agent\0{role}".encode()) and os.readlink(p / "ns/mnt") == os.readlink("/proc/self/ns/mnt")
+                        and f"CROSSLAB_AGENT_HOME={HOME}".encode() in (p / "environ").read_bytes().split(b"\0")):
+                    found.append(int(p.name))
+            except OSError:
+                pass
+    return [p for p in found if p != os.getpid()]
+
+
+def _stop_rest() -> None:
+    """A forgotten watchdog keeps the files of its own version in memory and would put them back over the new ones."""
+    import signal
+    for role in ("watchdog", "run"):
+        for sig in ("SIGTERM", "SIGKILL"):
+            pids = _ours(role)
+            for pid in pids:
+                if SYSTEM == "windows":
+                    run(["taskkill", "/F", "/PID", str(pid)])
+                    continue
+                try:
+                    os.kill(pid, getattr(signal, sig))
+                except OSError:
+                    pass
+            end = time.time() + 12
+            while pids and time.time() < end and _ours(role):
+                time.sleep(0.5)
+
+
 def stop_processes() -> None:
+    _stop_recorded()
+    _stop_rest()
+
+
+def _stop_recorded() -> None:
     from .watchdog import ALIVE, SELF_ALIVE, alive, pid_running
     import signal
     import time
     for path in (SELF_ALIVE, ALIVE):  # the watchdog first, or it would start the agent again
         pid, age = alive(path)
         if age < 60 and pid_running(pid):
-            os.kill(pid, signal.SIGTERM)
+            if SYSTEM == "windows":  # os.kill may not end a program of SYSTEM, taskkill may
+                run(["taskkill", "/F", "/PID", str(pid)])
+            else:
+                os.kill(pid, signal.SIGTERM)
             for _ in range(40):
                 if not pid_running(pid):
                     break

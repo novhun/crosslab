@@ -17,7 +17,7 @@ from ..security import _fernet, write_private
 from . import audit
 
 log = logging.getLogger("crosslab.remote")
-WAIT_AGENT, IDLE, LONGEST = 60, 15 * 60, 4 * 3600
+WAIT_AGENT, IDLE, LONGEST = 100, 15 * 60, 4 * 3600
 MAX_TRANSCRIPT = 1024 * 1024
 
 

@@ -1,4 +1,4 @@
-import { CameraOutlined, DisconnectOutlined, EditOutlined, LinkOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { CameraOutlined, DisconnectOutlined, EditOutlined, LinkOutlined, ThunderboltOutlined, UserOutlined } from "@ant-design/icons";
 import { Alert, App, Button, Card, Descriptions, Dropdown, Image, Segmented, Skeleton, Space, Tabs, Tag } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
@@ -9,6 +9,7 @@ import { Online } from "./Devices";
 import { RemoteButtons } from "./RemoteStart";
 import { page } from "../i18n";
 import { JobModal, Output } from "./Jobs";
+import { People, SeatingModal } from "./Seating";
 
 const t = page("device");
 
@@ -37,6 +38,7 @@ export default function Device() {
   const [edit, setEdit] = useState(false);
   const [reason, setReason] = useState<"isolate" | "screenshot" | null>(null);
   const [job, setJob] = useState(false);
+  const [seating, setSeating] = useState(false);
   const phone = d?.kind === "mobile";
   const operator = useCan("operator") && !phone;
   const admin = useCan("admin");
@@ -56,6 +58,7 @@ export default function Device() {
         <RemoteButtons device={d} />
         {operator && <Button icon={<CameraOutlined />} onClick={() => setReason("screenshot")}>{t("screenshot")}</Button>}
         {operator && <Button icon={<ThunderboltOutlined />} onClick={() => setJob(true)}>{t("run")}</Button>}
+        {admin && !phone && <Button icon={<UserOutlined />} onClick={() => setSeating(true)}>{t("users_and_sign_in")}</Button>}
         {admin && <Dropdown.Button icon={undefined} onClick={() => setEdit(true)} menu={{ items: [
           { key: "revoke", danger: true, disabled: d.revoked, label: t("revoke_access"), onClick: () => ask(t("revoke_this_machine"), t("its_agent_can_no_longer_connect"), () => act.mutate({ path: `/devices/${id}/revoke` })) },
           { key: "delete", danger: true, label: t("delete_with_all_its_data"), onClick: () => ask(t("device_delete", { name: d.name }), t("all_its_history_and_screenshots"), () => act.mutate({ path: `/devices/${id}`, method: "DELETE" }, { onSuccess: () => go("/devices") })) },
@@ -86,7 +89,7 @@ export default function Device() {
             <Descriptions bordered size="small" column={{ xs: 1, md: 2 }} style={{ marginBottom: 16 }} items={[
               { label: t("model"), children: hw.model ?? "–" }, { label: "Serial Number", children: hw.serial ?? "–" }, { label: "CPU", children: `${hw.cpu ?? "–"} (${hw.cores ?? "?"} cores)` }, { label: "RAM", children: bytes(hw.ram_total) },
               { label: t("mainboard"), children: hw.board ?? "–" }, { label: "MAC", children: d.mac || "–" }, { label: "Agent", children: d.agent_version }, { label: t("enrolled"), children: when(d.enrolled_at) },
-              { label: t("location"), children: d.location || "–" }, { label: t("user"), children: d.assigned_user || "–" }, { label: t("notes"), children: d.notes || "–" },
+              { label: t("location"), children: d.location || "–" }, { label: t("user"), children: <People d={d} /> }, { label: t("notes"), children: d.notes || "–" },
             ]} />
             <Grid search={false} rowKey={(r) => `${r.kind}${r.serial}${r.slot}`} dataSource={[...(hw.disks ?? []).map((x: Row) => ({ ...x, kind: "Disk" })), ...(hw.ram_modules ?? []).map((x: Row) => ({ ...x, kind: `RAM ${x.slot ?? ""}` }))]} columns={[{ title: t("part"), dataIndex: "kind" }, { title: t("model"), dataIndex: "model" }, { title: t("size"), dataIndex: "size", render: bytes }, { title: "Serial", dataIndex: "serial", render: (v) => v ?? "–" }]} />
             <h3>{t("changes")}</h3>
@@ -108,6 +111,7 @@ export default function Device() {
       ]} />
       <FormModal title={reason === "isolate" ? t("cut_off_the_network") : t("take_a_screenshot")} okText={t("continue")} row={reason ? {} : null} onClose={() => setReason(null)} fields={[{ name: "reason", label: t("reason"), required: true, help: reason === "screenshot" ? t("the_person_at_the_machine_sees") : t("only_the_crosslab_server_stays") }]}
         onSave={(v) => act.mutateAsync({ path: `/devices/${id}/${reason}`, body: v, ok: t("sent_2") })} />
+      {seating && <SeatingModal devices={[d]} onClose={() => setSeating(false)} />}
       {job && <JobModal deviceIds={[d.id]} onClose={() => setJob(false)} />}
     </>
   );

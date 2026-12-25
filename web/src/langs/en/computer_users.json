@@ -59,5 +59,6 @@
   "why_elsewhere": "Signed in elsewhere",
   "why_by_it": "Ended by IT",
   "why_midnight": "New day",
-  "why_lost": "Connection lost"
+  "why_lost": "Connection lost",
+  "why_not_here": "Assigned elsewhere"
 }

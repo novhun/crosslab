@@ -30,12 +30,12 @@ def hosts(_: User = Depends(viewer), db: Session = Depends(get_db)):
     for h in db.scalars(select(NetworkHost).order_by(NetworkHost.online.desc(), NetworkHost.ip)):
         d = agents.get(h.mac)
         dept = d.department if d else None
-        out.append({**as_dict(h), "name": h.name, "device_id": d.id if d else None, "device": d.name if d else None, "department": dept.name if dept else None,
+        out.append({**as_dict(h), "mac": h.mac if discovery.has_mac(h.mac) else "", "name": h.name, "device_id": d.id if d else None, "device": d.name if d else None, "department": dept.name if dept else None,
                     "random_mac": discovery.is_random(h.mac), "protected": h.ip in protected,
                     "effective_down": h.limit_down or (dept.limit_down if dept else 0), "effective_up": h.limit_up or (dept.limit_up if dept else 0)})
     value = lambda key: row.value if (row := db.get(Setting, key)) else None
     s = settings.get(db, "network")
-    return {"hosts": out, "last_scan": value("last_scan"), "scan_enabled": s.scan_enabled, "router_enabled": settings.get(db, "router").enabled, "router": value("router_status")}
+    return {"hosts": out, "last_scan": value("last_scan"), "scan_enabled": s.scan_enabled, "router_can": mikrotik.can(db), "router_enabled": settings.get(db, "router").enabled, "router": value("router_status")}
 
 
 @router.post("/hosts/scan")
@@ -43,7 +43,7 @@ def scan(request: Request, user: User = Depends(operator), db: Session = Depends
     audit.log(db, user.username, "network.scan", ip=client_ip(request))
     db.commit()
     try:
-        return discovery.scan(db)
+        return discovery.scan(db, full=True)
     except RuntimeError as e:
         raise HTTPException(409, str(e))
 
@@ -57,8 +57,8 @@ class HostIn(BaseModel):
 
 @router.put("/hosts/{id}")
 def edit_host(body: HostIn, request: Request, h: NetworkHost = Depends(get_host), user: User = Depends(operator), db: Session = Depends(get_db)):
-    if (body.limit_down or body.limit_up) and not settings.get(db, "router").enabled:
-        raise HTTPException(422, "Connect the router in Settings first; it is what limits the speed")
+    if (body.limit_down or body.limit_up) and "limit" not in mikrotik.can(db):
+        raise HTTPException(422, "Only a MikroTik router, connected in Settings, can limit the speed")
     diff = {k: [getattr(h, k), v] for k, v in body.model_dump().items() if getattr(h, k) != v}
     for k, v in body.model_dump().items():
         setattr(h, k, v)

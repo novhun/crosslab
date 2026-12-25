@@ -53,7 +53,7 @@ export const Logo = ({ size = 38 }) => <img src={size > 48 ? logoLarge : logo} w
 
 // Which queries a nudge from the server makes stale.
 const TOPICS: Record<string, string[]> = {
-  devices: ["/devices", "/overview", "/network"], hosts: ["/hosts", "/overview"], alerts: ["/alerts", "/overview"], commands: ["/jobs", "/devices/"], events: ["/usb-events", "/file-transfers", "/overview", "/devices/"], tickets: ["/tickets", "/overview"], software: ["/software", "/devices/"], seats: ["/computer-users", "/time-requests", "/seat-sessions", "/overview"],
+  devices: ["/devices", "/rejoin-requests", "/overview", "/network"], hosts: ["/hosts", "/overview"], alerts: ["/alerts", "/overview"], commands: ["/jobs", "/devices/"], events: ["/usb-events", "/file-transfers", "/overview", "/devices/"], tickets: ["/tickets", "/overview"], software: ["/software", "/devices/"], seats: ["/devices", "/computer-users", "/time-requests", "/seat-sessions", "/overview"],
 };
 
 function useLive(on: boolean) {

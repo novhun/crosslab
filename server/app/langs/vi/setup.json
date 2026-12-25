@@ -1,0 +1,12 @@
+{
+  "title": "Cài đặt CrossLab Agent",
+  "intro": "Dán mã kết nối từ bảng điều khiển (Máy > Thêm máy > Ứng dụng desktop):",
+  "observe": "Chỉ quan sát: không chặn hay thay đổi gì",
+  "install": "Cài đặt",
+  "installing": "Đang cài đặt…",
+  "close": "Đóng",
+  "wait": "Vui lòng chờ. Trên máy chậm có thể mất vài phút.",
+  "bad_code": "Đây không phải mã kết nối. Hãy sao chép toàn bộ mã từ bảng điều khiển.",
+  "done": "Xong. Máy tính này đã kết nối với CrossLab.",
+  "failed": "Cài đặt không thành công."
+}

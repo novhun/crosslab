@@ -8,7 +8,7 @@ import { days, FormModal, Grid, useCan, useDepartments, type Field } from "../ui
 import { Section } from "./Settings";
 
 const t = page("computer_users");
-const WHY: Record<string, string> = { disabled: t("why_disabled"), expired: t("why_expired"), not_today: t("why_not_today"), too_early: t("why_too_early"), hours_over: t("why_hours_over"), used_up: t("why_used_up"), signed_out: t("why_signed_out"), elsewhere: t("why_elsewhere"), by_it: t("why_by_it"), midnight: t("why_midnight"), lost: t("why_lost") };
+const WHY: Record<string, string> = { disabled: t("why_disabled"), expired: t("why_expired"), not_today: t("why_not_today"), too_early: t("why_too_early"), hours_over: t("why_hours_over"), used_up: t("why_used_up"), not_here: t("why_not_here"), signed_out: t("why_signed_out"), elsewhere: t("why_elsewhere"), by_it: t("why_by_it"), midnight: t("why_midnight"), lost: t("why_lost") };
 const REQUEST: Record<string, [string, string]> = { pending: ["gold", t("waiting")], approved: ["green", t("approved")], denied: ["red", t("denied")], expired: ["default", t("not_answered")] };
 const minutes = (s: number) => duration(Math.floor(s / 60) * 60);
 

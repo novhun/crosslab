@@ -25,5 +25,7 @@
   "end_reason": "Ended because",
   "transcript": "Transcript",
   "length": "Length",
-  "full_screen": "Full screen"
+  "full_screen": "Full screen",
+  "machine_did_not_answer": "The machine did not answer. It may be asleep, switched off, or its agent stopped. Check when it was last seen on the machine page, then try again.",
+  "nobody_at_desktop": "No one is at the desktop of this machine: nobody is signed in, or the CrossLab tray icon is not running there."
 }

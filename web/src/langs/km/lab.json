@@ -45,5 +45,9 @@
   "other_commands": "បញ្ជាផ្សេងទៀត…",
   "console": "ផ្ទាំងបញ្ជា",
   "pick_a_command_or_type_help_click": "ជ្រើសពាក្យបញ្ជា ឬវាយ /help។ ចុចលើម៉ាស៊ីនជាមុន ដើម្បីបំពេញ IP ដោយស្វ័យប្រវត្តិ។",
-  "command": "ពាក្យបញ្ជា"
+  "command": "ពាក្យបញ្ជា",
+  "assigned_to": "ចាត់ឱ្យ",
+  "using_it_now": "កំពុងប្រើ",
+  "nobody_is_using_it": "គ្មានអ្នកកំពុងប្រើ",
+  "in_use": "មានអ្នកប្រើ"
 }

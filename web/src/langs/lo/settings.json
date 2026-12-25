@@ -42,7 +42,6 @@
   "alert_about_new_devices": "ແຈ້ງເຕືອນເມື່ອມີອຸປະກອນໃໝ່",
   "block_new_devices_automatically": "ບລັອກອຸປະກອນໃໝ່ອັດຕະໂນມັດ (ຕ້ອງມີ router)",
   "careful_a_colleagues_new_phone_is": "ລະວັງ: ໂທລະສັບໃໝ່ຂອງເພື່ອນຮ່ວມງານກໍຖືກບລັອກຄືກັນ ຈົນກວ່າທ່ານຈະປົດບລັອກ.",
-  "blocks_internet_access_limits": "ບລັອກອິນເຕີເນັດ, ຈຳກັດຄວາມໄວ ແລະ ບລັອກເວັບໄຊ ສຳລັບອຸປະກອນທີ່ບໍ່ມີ agent. CrossLab ແຕະສະເພາະກົດທີ່ມັນສ້າງເອງ (comment ເລີ່ມດ້ວຍ crosslab:). README ອະທິບາຍວິທີກຽມ router.",
   "address": "ທີ່ຢູ່",
   "certificate_sha_256": "SHA-256 ຂອງໃບຮັບຮອງ",
   "press_save_and_test_to_see_it_and": "ກົດ «ບັນທຶກ ແລະ ທົດສອບ» ເພື່ອເບິ່ງ ແລະ ທຽບກັບ router ກ່ອນປ້ອນໃສ່ນີ້",
@@ -102,5 +101,18 @@
   "allow_remote_screens": "ອະນຸຍາດໜ້າຈໍທາງໄກ (IT ແລະ ຜູ້ດູແລລະບົບ)",
   "ask_before_screen": "ຖາມຜູ້ໃຊ້ກ່ອນສະແດງໜ້າຈໍ",
   "ask_before_screen_help": "ປິດ: ເຂົາເຈົ້າພຽງແຕ່ໄດ້ຮັບແຈ້ງ. ໃຊ້ສຳລັບເຄື່ອງໃນຫ້ອງແລັບທີ່ບໍ່ມີຜູ້ໃຊ້ປະຈຳ, ແລະ ແຈ້ງເປັນລາຍລັກອັກສອນ.",
-  "require_2fa": "ຕ້ອງໃຊ້ 2FA ເພື່ອເຂົ້າເຖິງທາງໄກ"
+  "require_2fa": "ຕ້ອງໃຊ້ 2FA ເພື່ອເຂົ້າເຖິງທາງໄກ",
+  "server_addresses": "ທີ່ຢູ່ອື່ນຂອງ server ນີ້",
+  "server_addresses_help": "ສຳລັບ agent ໃນເຄືອຂ່າຍອື່ນ: ທີ່ຢູ່ VPN ຫຼື ຊື່ສາທາລະນະທີ່ port ສົ່ງຕໍ່ມາ server ນີ້ ເຊັ່ນ 10.8.0.1, crosslab.example.com:8443. Agent ຮັບຂໍ້ມູນນີ້ຕອນກຳລັງເຊື່ອມຕໍ່.",
+  "kind_of_router": "ປະເພດ router",
+  "address_of_the_controller": "ທີ່ຢູ່ controller",
+  "omada_client_id_help": "ປະໄວ້ຫວ່າງ ຖ້າໃຊ້ API key (controller 6.4 ຂຶ້ນໄປ)",
+  "meraki_network_help": "ປະໄວ້ຫວ່າງ ແລ້ວກົດ ບັນທຶກ ແລະທົດສອບ ເພື່ອເບິ່ງເຄືອຂ່າຍທີ່ key ນີ້ໃຊ້ໄດ້",
+  "router_note": "ບໍ່ບັງຄັບ: ການສະແກນເຮັດວຽກໂດຍບໍ່ມີມັນ. ເປີດເພື່ອບລັອກອຸປະກອນທີ່ບໍ່ມີ agent. Router ບ້ານຈາກຜູ້ໃຫ້ບໍລິການ ຫຼື ຮ້ານ (Huawei, ZTE, TP-Link Archer, Tenda, D-Link, ASUS, Xiaomi) ສ່ວນໃຫຍ່ບໍ່ມີ API ສຳລັບເລື່ອງນີ້.",
+  "router_mikrotik": "ສະແດງ ບລັອກ ຈຳກັດຄວາມໄວອຸປະກອນ ແລະບລັອກເວັບໄຊ. CrossLab ແຕະຕ້ອງສະເພາະ rule ທີ່ມັນສ້າງເອງ (comment ເລີ່ມດ້ວຍ crosslab:).",
+  "router_omada": "ສະແດງ ແລະບລັອກອຸປະກອນ. ຕ້ອງມີ Omada controller; ສ້າງ Client credential ໃນ Open API. Archer ແລະ Deco ບໍ່ມີຄວາມສາມາດນີ້.",
+  "router_unifi": "ສະແດງ ແລະບລັອກອຸປະກອນ. ຕ້ອງມີ UniFi OS console; ສ້າງ API key ໃນ Integrations.",
+  "router_meraki": "ສະແດງ ແລະບລັອກອຸປະກອນ ຜ່ານ cloud ຂອງ Cisco. ສ້າງ API key ໃນໂປຣໄຟລ໌ Meraki ຂອງທ່ານ.",
+  "router_iosxe": "ສະແດງອຸປະກອນເທົ່ານັ້ນ. ເປີດ RESTCONF ໃນ router ກ່ອນ.",
+  "router_snmp": "ສະແດງອຸປະກອນເທົ່ານັ້ນ. ສຳລັບ router ແລະ switch ທຸລະກິດທຸກຍີ່ຫໍ້: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE ແລະອື່ນໆ. ເປີດ SNMP v2c ໃນ router ແບບອ່ານຢ່າງດຽວ ແລະອະນຸຍາດສະເພາະ server ນີ້ ເພາະຊື່ community ຖືກສົ່ງໂດຍບໍ່ເຂົ້າລະຫັດ."
 }

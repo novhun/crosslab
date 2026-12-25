@@ -404,10 +404,10 @@ def test_update_check_against_a_real_repository(admin, db, tmp_path):
     settings.put(db, "updates", {"repo_url": f"file://{tmp_path}"})
     db.commit()
     assert not updates.check(db)["update_available"]
-    git("tag", "v1.10.0")
-    git("tag", "v1.9.0")
+    git("tag", "v99.10.0")
+    git("tag", "v99.9.0")
     r = updates.check(db)
-    assert r["update_available"] and r["latest"] == "v1.10.0"
+    assert r["update_available"] and r["latest"] == "v99.10.0"
     settings.put(db, "updates", {"repo_url": "--upload-pack=touch /tmp/x"})
     assert updates.check(db)["error"]
 

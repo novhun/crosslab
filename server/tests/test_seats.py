@@ -143,9 +143,10 @@ def test_policy_roles_and_bot(admin, enroll, user, clock, db):
     pc, other = enroll("PC-1", department_id=dept), enroll("PC-2")
     required = lambda c: c.get("/agent/v1/policy").json()["signin"]["required"]
     assert not required(pc)
-    admin.put("/api/settings/signin", json={"enabled": True, "department_id": dept})
-    assert required(pc) and not required(other)
+    assert admin.put("/api/settings/signin", json={"enabled": True, "department_id": dept}).status_code == 409  # nobody could sign in
     user(minutes_per_day=1)
+    assert admin.put("/api/settings/signin", json={"enabled": True, "department_id": dept}).status_code == 200
+    assert required(pc) and not required(other)
     act(pc, "request", username="sok", password=PW, minutes=15, reason="x")
     o, v = login_as(admin, "operator"), login_as(admin, "viewer")
     assert v.post("/api/time-requests/1", json={"minutes": 5}).status_code == 403 and o.post("/api/computer-users", json={"username": "zz", "password": PW}).status_code == 403
@@ -155,3 +156,32 @@ def test_policy_roles_and_bot(admin, enroll, user, clock, db):
     assert db.scalar(select(AuditLog).where(AuditLog.action == "bot.approve"))
     id = db.scalar(select(ComputerUser.id))
     assert admin.delete(f"/api/computer-users/{id}").status_code == 200 and admin.get("/api/time-requests").json() == []
+
+
+def test_lock_and_people_per_machine(admin, enroll, user, clock, db):
+    a, b = enroll("A"), enroll("B")
+    set_ = lambda *ids, **k: admin.post("/api/seating", json={"device_ids": list(ids), **k})
+    required = lambda c: c.get("/agent/v1/policy").json()["signin"]["required"]
+    row = lambda c: next(d for d in admin.get("/api/devices").json() if d["id"] == c.id)
+    assert set_(a.id, signin_mode="on").status_code == 409 and not required(a)
+    sok, dara = user(full_name="សុខ"), user("dara")
+    assert set_(a.id, signin_mode="on").json() == {"changed": 1} and required(a) and not required(b)
+    admin.put("/api/settings/signin", json={"enabled": True})
+    set_(b.id, signin_mode="off")
+    assert required(a) and not required(b)
+    assert set_(a.id, b.id, user_ids=[sok]).json() == {"changed": 2}
+    assert row(a)["assigned"] == [{"id": sok, "name": "សុខ"}] and row(a)["signin_mode"] == "on" and row(a)["signin"]
+    assert login(a, "dara")["code"] == "not_here" and login(a)["ok"]
+    a.post("/agent/v1/heartbeat", json={"os_user": "student", "enforcing": True})
+    b.post("/agent/v1/heartbeat", json={"os_user": "student", "enforcing": True})
+    assert row(a)["person"] == "សុខ" and row(b)["person"] == "student"
+    set_(a.id, user_ids=[dara])  # someone else's machine now
+    assert act(a, "sync")["why"] == "not_here" and row(a)["person"] == ""
+    set_(a.id, only_assigned=False)
+    assert login(a)["ok"] and row(a)["assigned"][0]["name"] == "dara"
+    admin.put(f"/api/computer-users/{dara}", json={"username": "dara", "is_active": False})
+    assert set_(a.id, only_assigned=True).status_code == 409 and not row(a)["only_assigned"]
+    assert set_(a.id, user_ids=[999]).status_code == 422 and set_("nope", signin_mode="on").status_code == 422
+    assert login_as(admin, "operator").post("/api/seating", json={"device_ids": [a.id], "signin_mode": "off"}).status_code == 403
+    admin.delete(f"/api/computer-users/{dara}")
+    assert row(a)["assigned"] == []

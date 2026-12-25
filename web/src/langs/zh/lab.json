@@ -45,5 +45,9 @@
   "other_commands": "其他命令…",
   "console": "命令台",
   "pick_a_command_or_type_help_click": "选择命令或输入 /help。先点击一台机器即可自动填入其 IP。",
-  "command": "命令"
+  "command": "命令",
+  "assigned_to": "分配给",
+  "using_it_now": "正在使用",
+  "nobody_is_using_it": "无人使用",
+  "in_use": "使用中"
 }

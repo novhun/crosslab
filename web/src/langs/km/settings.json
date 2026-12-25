@@ -42,7 +42,6 @@
   "alert_about_new_devices": "ជូនដំណឹងពេលមានឧបករណ៍ថ្មី",
   "block_new_devices_automatically": "បិទឧបករណ៍ថ្មីដោយស្វ័យប្រវត្តិ (ត្រូវការ Router)",
   "careful_a_colleagues_new_phone_is": "ប្រយ័ត្ន៖ ទូរសព្ទថ្មីរបស់បុគ្គលិកក៏ត្រូវបិទដែរ រហូតដល់អ្នកទទួលស្គាល់វា។",
-  "blocks_internet_access_limits": "ប្រើសម្រាប់បិទអ៊ីនធឺណិត កំណត់ល្បឿន និងបិទវេបសាយ លើឧបករណ៍ដែលគ្មាន Agent។ CrossLab ប៉ះតែច្បាប់ដែលខ្លួនបង្កើត (comment ផ្តើមដោយ crosslab:)។ របៀបរៀបចំមាននៅក្នុង README។",
   "address": "អាសយដ្ឋាន",
   "certificate_sha_256": "SHA-256 នៃ Certificate",
   "press_save_and_test_to_see_it_and": "ចុច «រក្សាទុក និងសាកល្បង» ដើម្បីមើល ហើយផ្ទៀងផ្ទាត់លើ Router មុនបញ្ចូល",
@@ -102,5 +101,18 @@
   "allow_remote_screens": "អនុញ្ញាតអេក្រង់ពីចម្ងាយ (IT និង admin)",
   "ask_before_screen": "សួរអ្នកប្រើមុនបង្ហាញអេក្រង់",
   "ask_before_screen_help": "បិទ៖ ពួកគេគ្រាន់តែទទួលដំណឹង។ ប្រើសម្រាប់ម៉ាស៊ីន Lab ដែលគ្មានអ្នកប្រើប្រចាំ ហើយជូនដំណឹងជាលាយលក្ខណ៍អក្សរ។",
-  "require_2fa": "ត្រូវមាន 2FA ដើម្បីចូលពីចម្ងាយ"
+  "require_2fa": "ត្រូវមាន 2FA ដើម្បីចូលពីចម្ងាយ",
+  "server_addresses": "អាសយដ្ឋានផ្សេងទៀតរបស់ server នេះ",
+  "server_addresses_help": "សម្រាប់ agent ក្នុងបណ្តាញផ្សេង៖ អាសយដ្ឋាន VPN ឬឈ្មោះសាធារណៈដែល port បញ្ជូនមក server នេះ ដូចជា 10.8.0.1, crosslab.example.com:8443។ Agent ទទួលវាពេលកំពុងភ្ជាប់។",
+  "kind_of_router": "ប្រភេទ router",
+  "address_of_the_controller": "អាសយដ្ឋាន controller",
+  "omada_client_id_help": "ទុកទទេ បើប្រើ API key (controller 6.4 ឡើងទៅ)",
+  "meraki_network_help": "ទុកទទេ រួចចុច «រក្សាទុក និងសាក» ដើម្បីឃើញបណ្តាញដែល key នេះប្រើបាន",
+  "router_note": "មិនចាំបាច់៖ ការស្កេនដំណើរការដោយគ្មានវា។ បើកវាដើម្បីបិទឧបករណ៍ដែលគ្មាន agent។ Router ផ្ទះពីក្រុមហ៊ុនអ៊ីនធឺណិត ឬហាង (Huawei, ZTE, TP-Link Archer, Tenda, D-Link, ASUS, Xiaomi) ភាគច្រើនគ្មាន API សម្រាប់ការនេះទេ។",
+  "router_mikrotik": "បង្ហាញ បិទ កំណត់ល្បឿនឧបករណ៍ និងបិទវេបសាយ។ CrossLab ប៉ះតែ rule ដែលវាបង្កើតប៉ុណ្ណោះ (comment ចាប់ផ្តើមដោយ crosslab:)។",
+  "router_omada": "បង្ហាញ និងបិទឧបករណ៍។ ត្រូវការ Omada controller ហើយបង្កើត Client credential ក្នុង Open API។ Archer និង Deco គ្មានមុខងារនេះទេ។",
+  "router_unifi": "បង្ហាញ និងបិទឧបករណ៍។ ត្រូវការ UniFi OS console ហើយបង្កើត API key ក្នុង Integrations។",
+  "router_meraki": "បង្ហាញ និងបិទឧបករណ៍ តាម cloud របស់ Cisco។ បង្កើត API key ក្នុង profile Meraki របស់អ្នក។",
+  "router_iosxe": "បង្ហាញឧបករណ៍ប៉ុណ្ណោះ។ សូមបើក RESTCONF លើ router ជាមុនសិន។",
+  "router_snmp": "បង្ហាញឧបករណ៍ប៉ុណ្ណោះ។ សម្រាប់ router និង switch អាជីវកម្មគ្រប់ម៉ាក៖ Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE ជាដើម។ បើក SNMP v2c លើ router ជា read only ហើយអនុញ្ញាតតែ server នេះ ព្រោះឈ្មោះ community ផ្ញើដោយមិនអ៊ិនគ្រីប។"
 }
