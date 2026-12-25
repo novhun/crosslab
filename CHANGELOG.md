@@ -5,8 +5,15 @@ Versions follow [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`)
 
 ## [Unreleased]
 
+- _Add upcoming features or fixes here before running `./version.sh`._
+
+## [1.13.0] - 2026-12-25
+
 - Group devices without an agent by type or by OS in the 3D lab, each with its own model; show the guessed OS in the network list.
 - Settings: redesigned page with a professional multi-column layout, icons and per-tab intros, plus a Transparency & oversight section — choose how staff are told about detailed monitoring and remote access (written notice, must-accept, or silent), and alert admins when a non-admin opens a remote terminal, remote screen or live view.
+- Redesigned the Settings page with a multi-column layout, icons, and per-tab introductions.
+- Added Transparency & oversight controls in Settings to configure how staff are notified about detailed monitoring and remote access (written notice, must-accept, or silent) and to alert admins when a non-admin opens a remote terminal, remote screen, or live view.
+- Grouped agentless devices by type or OS in the 3D lab with dedicated models, and displayed the guessed OS in the network list.
 
 ## [1.12.1] - 2026-12-25
 

@@ -106,11 +106,11 @@ File ចេញក្នុង `dist/` ហើយបង្ហាញដោយស្
 ដំឡើងដោយគ្មានបង្អួច (ឧ. តាម GPO)៖
 
 ```bat
-CrossLab-Agent-1.12.1-windows-x64.exe /S /CODE="--server https://... --token ... --ca ..."
+CrossLab-Agent-1.13.0-windows-x64.exe /S /CODE="--server https://... --token ... --ca ..."
 ```
 
 ```bash
-sudo apt install ./CrossLab-Agent-1.12.1-linux-amd64.deb
+sudo apt install ./CrossLab-Agent-1.13.0-linux-amd64.deb
 sudo crosslab-agent-setup --code "--server https://... --token ... --ca ..."
 ```
 
