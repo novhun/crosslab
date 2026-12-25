@@ -954,7 +954,7 @@ if [[ "$DO_COMMIT" -eq 1 ]]; then
 
   if [[ "$DO_TAG" -eq 1 ]]; then
     TAG_MSG_FILE="$(mktemp)"
-    python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); print(f"CrossLab {d[\"tag\"]}\n\n{d[\"release_notes\"]}")' "$META_FILE" > "$TAG_MSG_FILE"
+    python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); print("CrossLab " + d["tag"] + "\n\n" + d["release_notes"])' "$META_FILE" > "$TAG_MSG_FILE"
     git tag -a "$TAG_NAME" -F "$TAG_MSG_FILE"
     rm -f "$TAG_MSG_FILE"
     echo "Created tag: $TAG_NAME"

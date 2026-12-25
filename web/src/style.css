@@ -69,3 +69,43 @@ pre.output { background: #14171c; color: #e6e9ee; padding: 12px; border-radius: 
 .app-name { display: inline-flex; align-items: center; gap: 10px; }
 .app-name img { flex: none; object-fit: contain; }
 .app-name i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: #fff; font: 600 14px/1 system-ui, sans-serif; }
+.os-icon { flex: none; display: inline-block; vertical-align: middle; }
+.os-label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.screen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; }
+.screen-card { border-radius: 12px; border: 1px solid var(--grid); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+.screen-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--grid); }
+.screen-card-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
+.screen-card-title a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen-stage { position: relative; aspect-ratio: 16 / 9; background: #0b0d11; display: grid; place-items: center; overflow: hidden; color: #cbd5e1; }
+.screen-stage canvas, .screen-stage img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.screen-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; text-align: center; background: rgb(11 13 17 / 0.72); font-size: 13px; }
+.screen-badge { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 999px; background: rgb(220 38 38 / 0.9); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; display: inline-flex; align-items: center; gap: 5px; }
+.screen-badge i { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: screen-pulse 1.2s ease-in-out infinite; }
+@keyframes screen-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.screen-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--grid); font-size: 12px; color: var(--muted); }
+.screen-modal-stage { position: relative; min-height: 360px; max-height: 75vh; background: #0b0d11; border-radius: 10px; overflow: hidden; display: grid; place-items: center; }
+.screen-modal-stage canvas { max-width: 100%; max-height: 75vh; width: auto; height: auto; display: block; }
+
+/* Settings page — professional, multi-column layout */
+.settings-intro {
+  max-width: 1180px;
+  margin: 0 0 16px;
+  padding: 11px 16px;
+  border: 1px solid var(--grid);
+  border-left: 3px solid #1677ff;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
+  align-items: start;
+  max-width: 1180px;
+}
+.settings-grid .settings-card { margin: 0 !important; height: 100%; }
+.settings-card.wide { grid-column: 1 / -1; }
+.settings-note { color: var(--muted); margin-top: 0; }

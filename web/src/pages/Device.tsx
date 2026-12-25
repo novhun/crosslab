@@ -4,7 +4,7 @@ import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { bytes, byteUnit, duration, useAct, useGet, when, type Row } from "../lib";
-import { AppName, Badge, FormModal, Grid, Head, Lines, useCan } from "../ui";
+import { AppName, Badge, FormModal, Grid, Head, Lines, OsLabel, useCan } from "../ui";
 import { Online } from "./Devices";
 import { RemoteButtons } from "./RemoteStart";
 import { page } from "../i18n";
@@ -50,7 +50,10 @@ export default function Device() {
   const ask = (title: string, content: string, fn: () => void) => modal.confirm({ title, content, okText: t("continue"), cancelText: t("cancel"), okButtonProps: { danger: true }, onOk: fn });
   return (
     <>
-      <Head title={d.name} sub={`${d.os} ${d.os_version} · ${d.ip} · ${d.department ?? t("no_department")}`}>
+      <Head title={d.name} sub={undefined}>
+        <OsLabel os={d.os} version={d.os_version} />
+        <Tag>{d.ip}</Tag>
+        {d.department && <Tag>{d.department}</Tag>}
         <Online d={d} />
         {operator && (d.isolated
           ? <Button type="primary" icon={<LinkOutlined />} onClick={() => act.mutate({ path: `/devices/${id}/release`, ok: t("reconnecting") })}>{t("reconnect")}</Button>

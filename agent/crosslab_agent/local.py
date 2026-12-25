@@ -135,7 +135,7 @@ class LocalApi:
             self.agent.close_others(d.get("windows") or [])
             out, self.outbox = self.outbox, []
             p = self.agent.policy
-            return {"version": VERSION, "do": out, "tracking": p.get("tracking", False), "org": p.get("org_name", "CrossLab"), "titles": bool(p.get("tracking") and p.get("window_titles")), "clipboard": p.get("clipboard"), **self.languages.view(self.user), "seat": self.agent.seat.view(), "windows": self.agent.limited,
+            return {"version": VERSION, "do": out, "tracking": p.get("tracking", False), "org": p.get("org_name", "CrossLab"), "titles": bool(p.get("tracking") and p.get("window_titles")), "clipboard": p.get("clipboard"), **self.languages.view(self.user), "seat": self.agent.seat.view(), "windows": self.agent.limited, "notice": p.get("notice", "written"),
                     "sees": [k for k, on in (("history", p.get("history")), ("titles", p.get("window_titles")), ("urls", p.get("full_urls")), ("screenshots", p.get("screenshot")), ("clipboard", p.get("clipboard") is not None)) if on]}
         if path == "/session/screen":
             self.last_sync = max(self.last_sync, time.time() - 10)  # the tray app is alive, even if its other thread is busy

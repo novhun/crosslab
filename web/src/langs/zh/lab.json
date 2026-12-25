@@ -7,7 +7,6 @@
   "labels": "标签",
   "servers_router": "服务器与路由器",
   "no_department": "无部门",
-  "devices_without_an_agent": "没有代理程序的设备",
   "this_browser_cannot_show_3d": "此浏览器无法显示 3D",
   "switch_on_webgl_or_use_the": "请开启 WebGL，或使用",
   "machine_list": "机器列表",
@@ -49,5 +48,13 @@
   "assigned_to": "分配给",
   "using_it_now": "正在使用",
   "nobody_is_using_it": "无人使用",
-  "in_use": "使用中"
+  "in_use": "使用中",
+  "type": "类型",
+  "unknown_type": "未知类型",
+  "unknown_os": "未知系统",
+  "no_agent_group": "{name} · 无代理",
+  "group_devices_without_an_agent": "对没有代理的设备分组",
+  "group_by_type": "按类型分组",
+  "group_by_os": "按系统分组",
+  "guessed_from_the_scan": "此设备没有代理：类型和系统根据扫描推测。"
 }

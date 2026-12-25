@@ -13,6 +13,7 @@ from ..db import SessionLocal, as_dict, get_db
 from ..models import Device, RemoteSession, User, uid
 from ..security import COOKIE, ROLES, _fernet, client_ip, need_audit, operator, session_user
 from ..services import audit, remote, settings
+from ..services.alerts import raise_alert
 from ..services.commands import is_online, queue
 from .devices import agent_only
 
@@ -41,9 +42,16 @@ def start(body: RemoteIn, request: Request, d: Device = Depends(agent_only), use
         raise HTTPException(409, "This machine only observes (installed with --no-enforce), so it does not allow a terminal")
     if db.scalar(select(RemoteSession.id).where(RemoteSession.device_id == d.id, RemoteSession.kind == body.kind, RemoteSession.id.in_(list(remote.bridges)))):
         raise HTTPException(409, "Someone is already connected to this machine")
+    ov = settings.get(db, "oversight")
+    # Consent means the person must accept before it begins, whatever the remote setting says.
+    ask = s.ask_user or ov.staff_notice == "consent"
     r = RemoteSession(id=uid(), device_id=d.id, kind=body.kind, started_by=user.username, reason=body.reason)
     db.add(r)
-    queue(db, d, "remote", {"session": r.id, "kind": body.kind, "ask": s.ask_user, "by": user.username, "reason": body.reason}, user.username)
+    queue(db, d, "remote", {"session": r.id, "kind": body.kind, "ask": ask, "notice": ov.staff_notice, "by": user.username, "reason": body.reason}, user.username)
+    # Let the admins know when it is not one of them watching or controlling a machine.
+    if ov.alert_admin and ROLES[user.role] < ROLES["admin"]:
+        what = "live screen" if body.kind == "screen" else "terminal"
+        raise_alert(db, "oversight", "info", f"{user.username} opened a remote {what}", body.reason, d, r.id)
     audit.log(db, user.username, f"remote.{body.kind}.start", d.name, {"session": r.id, "reason": body.reason}, client_ip(request))
     db.commit()
     return {"id": r.id, "kind": r.kind, "device": d.name, "device_id": d.id}

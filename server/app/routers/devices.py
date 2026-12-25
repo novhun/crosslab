@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..config import config
@@ -13,7 +13,7 @@ from ..db import after_commit, as_dict, get_db, now
 from ..models import (Command, ComputerUser, Department, Device, DeviceUser, EnrollmentToken, FileTransfer, HardwareChange, InstalledSoftware, MetricSample, RejoinRequest, RemoteSession, Screenshot,
                       UsbEvent, User)
 from ..security import _fernet, admin, client_ip, new_token, operator, sha, viewer
-from ..services import anomaly, audit, icons, ingest, locate, pki, policy, seats, settings, updates
+from ..services import anomaly, audit, icons, ingest, locate, pki, policy, remote, seats, settings, updates
 from ..services.commands import is_online, queue, set_isolated
 from ..services.hub import hub
 
@@ -41,7 +41,19 @@ def get_device(id: str, db: Session = Depends(get_db)) -> Device:
 @router.get("/devices")
 def devices(_: User = Depends(viewer), db: Session = Depends(get_db)):
     people, rule = seats.people(db), settings.get(db, "signin")
-    return [device_out(d, people=people, rule=rule) for d in db.scalars(select(Device).order_by(Device.hostname))]
+    latest_ids = db.execute(select(Screenshot.device_id, func.max(Screenshot.id)).group_by(Screenshot.device_id)).all()
+    shots = {s.device_id: s for s in db.scalars(select(Screenshot).where(Screenshot.id.in_([i for _, i in latest_ids if i])))} if latest_ids else {}
+    live_ids = set(db.scalars(select(RemoteSession.device_id).where(RemoteSession.kind == "screen", RemoteSession.id.in_(list(remote.bridges))))) if remote.bridges else set()
+    out = []
+    for d in db.scalars(select(Device).order_by(Device.hostname)):
+        shot = shots.get(d.id)
+        out.append({
+            **device_out(d, people=people, rule=rule),
+            "latest_screenshot_id": shot.id if shot else None,
+            "latest_screenshot_at": (shot.at.isoformat() + "Z") if shot else None,
+            "screen_live": d.id in live_ids,
+        })
+    return out
 
 
 @router.post("/devices/find")

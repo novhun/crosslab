@@ -5,7 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`)
 
 ## [Unreleased]
 
-- _Add upcoming features or fixes here before running `./version.sh`._
+- Group devices without an agent by type or by OS in the 3D lab, each with its own model; show the guessed OS in the network list.
+- Settings: redesigned page with a professional multi-column layout, icons and per-tab intros, plus a Transparency & oversight section — choose how staff are told about detailed monitoring and remote access (written notice, must-accept, or silent), and alert admins when a non-admin opens a remote terminal, remote screen or live view.
 
 ## [1.12.1] - 2026-12-25
 

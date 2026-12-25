@@ -252,6 +252,7 @@ class Session:
         self.icon = None
         self.org = TITLE
         self.connected = False
+        self.notice = "written"  # how the person is told: written | consent | none
 
     def call(self, path: str, body: dict) -> dict:
         s = read_json(SESSION, None)
@@ -272,7 +273,8 @@ class Session:
                 if r.get("version", VERSION) != VERSION and not self.watched_by:
                     self.start_again()
                 self.show_seat(r.get("seat") or {})
-                self.announce(r.get("sees", []))
+                self.notice = r.get("notice", "written")
+                self.announce(r.get("sees", []), self.notice)
                 if r.get("clipboard") is not None:
                     self.check_clipboard(r["clipboard"], app or foreground_app())
                 for a in r["do"]:
@@ -312,20 +314,30 @@ class Session:
             subprocess.Popen([sys.executable, "-m", "crosslab_agent", "session"], env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent.parent)})
         os._exit(0)
 
-    def announce(self, sees: list[str]) -> None:
-        """Everyone who uses this computer is told once about each kind of monitoring that was switched on."""
+    def announce(self, sees: list[str], notice: str = "written") -> None:
+        """Everyone who uses this computer is told once about each kind of monitoring that was switched on.
+        written: a notice on the screen. consent: a window they must accept. none: nothing is shown."""
         if sees == self.sees:
             return
         self.sees = sees
         told = read_json(NOTICED, [])
         new = [k for k in sees if k not in told]
-        if new:
-            notify(self.both("switched_on", new, org=self.org), self.icon)
+        if new and notice != "none":
+            text = self.both("switched_on", new, org=self.org)
+            if notice == "consent":
+                # A window they have to answer; "no" opens the support form so they can ask IT about it.
+                if self.desktop_ask(text) is False:
+                    self.support()
+            else:
+                notify(text, self.icon)
         if sorted(told) != sorted(sees):  # forgets what was switched off, so switching it on again is announced again
             try:
                 NOTICED.write_text(json.dumps(sees))
             except OSError:
                 pass
+
+    def desktop_ask(self, text: str):
+        return desktop.ask(self.org, text, texts.say(self.texts, "i_understand"), texts.say(self.texts, "menu_support"))
 
     def check_clipboard(self, words: list[str], app: str) -> None:
         text = clipboard_text()
@@ -344,7 +356,8 @@ class Session:
         elif a["type"] == "remote_screen":
             self.remote_screen(a)
         elif a["type"] == "screenshot":
-            notify(texts.both(self.texts, "screenshot", by=a["by"], reason=a["reason"]), self.icon, quiet=a.get("auto", False))
+            if self.notice != "none":  # silent: take it, but tell the person nothing
+                notify(texts.both(self.texts, "screenshot", by=a["by"], reason=a["reason"]), self.icon, quiet=a.get("auto", False))
             try:
                 self.call("/session/screenshot", {"command_id": a["command_id"], "image": capture()})
             except Exception as e:
@@ -354,6 +367,7 @@ class Session:
         """Shows the screen to someone from IT, after the person here agreed. They can end it at any time."""
         t = lambda key: texts.say(self.texts, key)
         who = {"by": a["by"], "reason": a["reason"]}
+        quiet = a.get("notice") == "none"  # the admin chose to show the person nothing
         send = lambda d: self.call("/session/screen", d)
         if a.get("ask", True):
             answer = desktop.ask(self.org, texts.both(self.texts, "remote_ask", **who), t("remote_yes"), t("remote_no"))
@@ -369,7 +383,8 @@ class Session:
             return
         self.watched_by, self.stop_watching, hands = a["by"], False, None
         self.refresh_tray()
-        notify(texts.both(self.texts, "remote_started", **who), self.icon, quiet=True)
+        if not quiet:
+            notify(texts.both(self.texts, "remote_started", **who), self.icon, quiet=True)
         state = {"state": "accepted", "monitors": camera.monitors}
         try:
             while True:
@@ -390,7 +405,8 @@ class Session:
                 hands.release()
             self.watched_by = ""
             self.refresh_tray()
-            notify(texts.both(self.texts, "remote_ended"), self.icon, quiet=True)
+            if not quiet:
+                notify(texts.both(self.texts, "remote_ended"), self.icon, quiet=True)
 
     def window(self, mode: str) -> subprocess.Popen:
         return subprocess.Popen([sys.executable, "-m", "crosslab_agent", "window", mode], env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent.parent)})

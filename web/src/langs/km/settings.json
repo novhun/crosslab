@@ -114,5 +114,20 @@
   "router_unifi": "បង្ហាញ និងបិទឧបករណ៍។ ត្រូវការ UniFi OS console ហើយបង្កើត API key ក្នុង Integrations។",
   "router_meraki": "បង្ហាញ និងបិទឧបករណ៍ តាម cloud របស់ Cisco។ បង្កើត API key ក្នុង profile Meraki របស់អ្នក។",
   "router_iosxe": "បង្ហាញឧបករណ៍ប៉ុណ្ណោះ។ សូមបើក RESTCONF លើ router ជាមុនសិន។",
-  "router_snmp": "បង្ហាញឧបករណ៍ប៉ុណ្ណោះ។ សម្រាប់ router និង switch អាជីវកម្មគ្រប់ម៉ាក៖ Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE ជាដើម។ បើក SNMP v2c លើ router ជា read only ហើយអនុញ្ញាតតែ server នេះ ព្រោះឈ្មោះ community ផ្ញើដោយមិនអ៊ិនគ្រីប។"
+  "router_snmp": "បង្ហាញឧបករណ៍ប៉ុណ្ណោះ។ សម្រាប់ router និង switch អាជីវកម្មគ្រប់ម៉ាក៖ Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE ជាដើម។ បើក SNMP v2c លើ router ជា read only ហើយអនុញ្ញាតតែ server នេះ ព្រោះឈ្មោះ community ផ្ញើដោយមិនអ៊ិនគ្រីប។",
+  "transparency_oversight": "តម្លាភាព និងការត្រួតពិនិត្យ",
+  "oversight_note": "របៀបដែលអ្នកនៅម៉ាស៊ីនត្រូវបានប្រាប់អំពីការតាមដានលម្អិត និងការចូលពីចម្ងាយ ហើយនរណាត្រូវបានជូនដំណឹងពេល IT មើលម៉ាស៊ីន។",
+  "how_staff_are_told": "របៀបប្រាប់បុគ្គលិក",
+  "how_staff_are_told_help": "អនុវត្តលើការតាមដានលម្អិត និងអេក្រង់ពីចម្ងាយ, terminal និងការមើលផ្ទាល់។",
+  "notice_written": "ជូនដំណឹងជាលាយលក្ខណ៍អក្សរលើអេក្រង់",
+  "notice_consent": "ត្រូវយល់ព្រមមុនពេលចាប់ផ្តើម",
+  "notice_none": "គ្មានការជូនដំណឹង (ស្ងាត់)",
+  "alert_admins_when_watched": "ជូនដំណឹង admin ពេល IT បញ្ជា ឬមើលម៉ាស៊ីន",
+  "alert_admins_help": "ការជូនដំណឹងលើ dashboard ពេលអ្នកដែលមិនមែន admin បើក terminal ពីចម្ងាយ, អេក្រង់ពីចម្ងាយ ឬការមើលផ្ទាល់។",
+  "rules_intro": "ព័ត៌មានក្រុមហ៊ុន, សុខភាពម៉ាស៊ីន, ការការពារទិន្នន័យ, ការចូល និងអ្វីដែលរក្សាទុក។",
+  "network_intro": "ស្វែងរកឧបករណ៍ក្នុងបណ្តាញ និងភ្ជាប់ router ដើម្បីបិទ ឬកំណត់។",
+  "monitoring_intro": "ប្រវត្តិ, រូបថតអេក្រង់ និងការចូលពីចម្ងាយ គឺរំខានឯកជនភាព ដូច្នេះវាបិទពីដំបូង ហើយជូនដំណឹងបុគ្គលិក។",
+  "reports_intro": "របាយការណ៍ PDF និង Excel តាមកាលកំណត់ និងអ្នកទទួល។",
+  "channels_intro": "កន្លែងផ្ញើការជូនដំណឹង និងនរណាអាចប្រើពាក្យបញ្ជា។",
+  "system_intro": "Update ពី Git និង database។"
 }

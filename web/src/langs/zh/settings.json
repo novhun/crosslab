@@ -114,5 +114,20 @@
   "router_unifi": "可查看和阻止设备。需要 UniFi OS 控制台，并在 Integrations 中创建 API 密钥。",
   "router_meraki": "通过 Cisco 云查看和阻止设备。请在 Meraki 个人资料中创建 API 密钥。",
   "router_iosxe": "仅查看设备。请先在路由器上启用 RESTCONF。",
-  "router_snmp": "仅查看设备。适用于各品牌的商用路由器和交换机：Cisco、TP-Link、华为、D-Link、锐捷、HPE 等。请在路由器上以只读方式启用 SNMP v2c，并只允许此服务器访问，因为团体名以明文发送。"
+  "router_snmp": "仅查看设备。适用于各品牌的商用路由器和交换机：Cisco、TP-Link、华为、D-Link、锐捷、HPE 等。请在路由器上以只读方式启用 SNMP v2c，并只允许此服务器访问，因为团体名以明文发送。",
+  "transparency_oversight": "透明与监督",
+  "oversight_note": "机器前的人如何被告知详细监控和远程访问，以及 IT 查看机器时谁会收到提醒。",
+  "how_staff_are_told": "如何告知员工",
+  "how_staff_are_told_help": "适用于详细监控以及远程屏幕、终端和实时查看。",
+  "notice_written": "在其屏幕上显示书面通知",
+  "notice_consent": "开始前须由其接受",
+  "notice_none": "不通知（静默）",
+  "alert_admins_when_watched": "当 IT 控制或查看机器时提醒管理员",
+  "alert_admins_help": "当非管理员打开远程终端、远程屏幕或实时查看时，在仪表板上提醒。",
+  "rules_intro": "公司信息、机器健康、数据保护、访问以及数据保留。",
+  "network_intro": "发现网络上的设备并连接路由器以阻止或限速。",
+  "monitoring_intro": "历史记录、截图和远程访问较为侵入，因此默认关闭并会告知员工。",
+  "reports_intro": "定时 PDF 和 Excel 报表及其接收人。",
+  "channels_intro": "提醒发送到何处，以及哪些聊天或人员可运行命令。",
+  "system_intro": "来自 Git 的软件更新与数据库。"
 }

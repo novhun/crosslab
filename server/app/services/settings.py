@@ -183,6 +183,13 @@ class Reports(BaseModel):
         return hhmm(v) or "07:00"
 
 
+class Oversight(BaseModel):
+    """How the people at the machines are told about detailed monitoring and remote access, and whether admins are
+    alerted when someone who is not an admin controls or watches a machine."""
+    staff_notice: Literal["written", "consent", "none"] = "written"
+    alert_admin: bool = False
+
+
 class Software(BaseModel):
     mode: str = Field("blocklist", pattern="^(blocklist|allowlist)$")
 
@@ -239,7 +246,7 @@ class Retention(BaseModel):
 
 
 SECTIONS = {"general": General, "health": Health, "dlp": Dlp, "productivity": Productivity, "monitoring": Monitoring, "software": Software,
-            "remote": Remote, "signin": SignIn, "network": Network, "router": Router, "reports": Reports,
+            "remote": Remote, "oversight": Oversight, "signin": SignIn, "network": Network, "router": Router, "reports": Reports,
             "notify": Notify, "telegram": Telegram, "slack": Slack, "discord": Discord, "email": Email,
             "updates": Updates, "retention": Retention}
 SECRETS = {"telegram": ["token"], "slack": ["webhook_url", "signing_secret"], "discord": ["webhook_url"], "email": ["password"], "router": ["password"]}

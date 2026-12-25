@@ -7,6 +7,8 @@ export type State = "ok" | "warning" | "critical" | "blocked" | "offline";
 export type Item = {
   id: string; kind: "pc" | "server" | "device"; zone: string; name: string; sub: string; state: State; online: boolean;
   cpu?: number; mem?: number; disk?: number; temp?: number | null; rate: number; score?: number | null;
+  /** What a thing without an agent looks like: computer, phone, printer, router, camera, nas, tv. */
+  model?: string;
   /** Who is there right now; the figure on the chair is only drawn for a real person. */
   person?: string;
 };
@@ -241,7 +243,7 @@ export class LabScene {
 
   /** Moves nothing when only readings changed, so the view stays still while numbers update. */
   setItems(items: Item[], order: string[], zoneName: (key: string) => string) {
-    const signature = JSON.stringify([order, order.map(zoneName), items.map((i) => [i.id, i.kind, i.zone, i.name])]);
+    const signature = JSON.stringify([order, order.map(zoneName), items.map((i) => [i.id, i.kind, i.model, i.zone, i.name])]);
     if (signature !== this.signature) {
       const first = !this.signature;
       this.signature = signature;
@@ -333,7 +335,7 @@ export class LabScene {
     const slab = this.part(this.world, box(this.size.width + 5, 0.3, this.size.depth + 5), this.slab, 0, -0.15, 0);
     slab.receiveShadow = true;
     for (const z of zones) {
-      const kind = z.key === "server" ? "raised" : z.key === "network" ? "hall" : "carpet";
+      const kind = z.key === "server" ? "raised" : z.key.startsWith("net:") ? "hall" : "carpet";
       const map = tiled(this.ground[kind].clone(), z.w / 3, z.d / 3);
       const pad = this.part(this.world, box(z.w, 0.04, z.d), new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), z.x, 0.02, z.z);
       pad.receiveShadow = true;
@@ -412,10 +414,8 @@ export class LabScene {
     } else {
       height = 1.35;
       this.part(g, new THREE.CylinderGeometry(0.34, 0.4, 0.62, 20), this.mat.steel, 0, 0.31, 0, true);
-      this.part(g, box(0.34, 0.6, 0.05), this.mat.phone, 0, 0.94, 0, true).rotation.x = -0.25;
       n.screen = canvasTexture(64, 112, () => {});
-      const face = this.part(g, new THREE.PlaneGeometry(0.29, 0.53), new THREE.MeshBasicMaterial({ map: n.screen.tex }), 0, 0.947, 0.028);
-      face.rotation.x = -0.25;
+      this.thing(g, i.model, new THREE.MeshBasicMaterial({ map: n.screen.tex }));
     }
     n.label = this.sign(i);
     n.label.position.y = height + 0.35;
@@ -434,6 +434,45 @@ export class LabScene {
     n.link = { curve, line, dot, t: Math.random() };
     this.world.add(g);
     return n as Node;
+  }
+
+  /** Stands on a small pedestal, 0.62 high. `lit` shows the state: the screen, or a lamp where there is none. */
+  private thing(g: THREE.Group, model: string | undefined, lit: THREE.Material) {
+    const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), plane = (w: number, h: number) => new THREE.PlaneGeometry(w, h);
+    const { dark, steel, phone } = this.mat;
+    if (model === "computer") {
+      this.part(g, box(0.8, 0.04, 0.5), steel, 0, 0.65, 0.08, true);
+      this.part(g, box(0.8, 0.5, 0.03), dark, 0, 0.92, -0.2, true).rotation.x = -0.2;
+      this.part(g, plane(0.73, 0.43), lit, 0, 0.923, -0.182).rotation.x = -0.2;
+    } else if (model === "printer") {
+      this.part(g, box(0.78, 0.36, 0.56), steel, 0, 0.8, 0, true);
+      this.part(g, box(0.56, 0.26, 0.03), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }), 0, 1.1, -0.2).rotation.x = -0.3;
+      this.part(g, box(0.5, 0.02, 0.26), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }), 0, 0.74, 0.38);
+      this.part(g, plane(0.24, 0.09), lit, 0.22, 0.91, 0.283);
+    } else if (model === "router") {
+      this.part(g, box(0.86, 0.13, 0.5), dark, 0, 0.69, 0, true);
+      for (const x of [-0.34, 0, 0.34]) this.part(g, new THREE.CylinderGeometry(0.022, 0.022, 0.5, 8), dark, x, 0.98, -0.2, true);
+      this.part(g, plane(0.6, 0.045), lit, 0, 0.69, 0.252);
+    } else if (model === "camera") {
+      this.part(g, new THREE.CylinderGeometry(0.035, 0.035, 0.36, 8), steel, 0, 0.8, 0, true);
+      this.part(g, box(0.26, 0.24, 0.52), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }), 0, 1.08, 0.02, true);
+      this.part(g, new THREE.CylinderGeometry(0.1, 0.1, 0.06, 18), dark, 0, 1.08, 0.3).rotation.x = Math.PI / 2;
+      this.part(g, new THREE.CircleGeometry(0.055, 18), lit, 0, 1.08, 0.332);
+    } else if (model === "nas") {
+      this.part(g, box(0.56, 0.6, 0.5), dark, 0, 0.92, 0, true);
+      for (const x of [-0.18, -0.06, 0.06]) this.part(g, box(0.1, 0.46, 0.02), steel, x, 0.94, 0.255);
+      this.part(g, plane(0.06, 0.46), lit, 0.2, 0.94, 0.256);
+    } else if (model === "tv") {
+      this.part(g, box(1.24, 0.72, 0.05), dark, 0, 1.06, 0, true);
+      this.part(g, plane(1.16, 0.64), lit, 0, 1.06, 0.027);
+      this.part(g, box(0.4, 0.06, 0.24), dark, 0, 0.66, 0);
+    } else if (model === "phone") {
+      this.part(g, box(0.34, 0.6, 0.05), phone, 0, 0.94, 0, true).rotation.x = -0.25;
+      this.part(g, plane(0.29, 0.53), lit, 0, 0.947, 0.028).rotation.x = -0.25;
+    } else { // not known: a plain cube with a lamp
+      this.part(g, box(0.42, 0.42, 0.42), phone, 0, 0.83, 0, true);
+      this.part(g, plane(0.2, 0.2), lit, 0, 0.83, 0.212);
+    }
   }
 
   private sign(i: Item) {

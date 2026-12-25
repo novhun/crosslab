@@ -114,5 +114,20 @@
   "router_unifi": "Xem và chặn thiết bị. Cần UniFi OS console; tạo API key trong Integrations.",
   "router_meraki": "Xem và chặn thiết bị qua đám mây của Cisco. Tạo API key trong hồ sơ Meraki của bạn.",
   "router_iosxe": "Chỉ xem thiết bị. Hãy bật RESTCONF trên router trước.",
-  "router_snmp": "Chỉ xem thiết bị. Dành cho router và switch doanh nghiệp của mọi hãng: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE và các hãng khác. Bật SNMP v2c trên router ở chế độ chỉ đọc và chỉ cho phép máy chủ này, vì tên community được gửi không mã hóa."
+  "router_snmp": "Chỉ xem thiết bị. Dành cho router và switch doanh nghiệp của mọi hãng: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE và các hãng khác. Bật SNMP v2c trên router ở chế độ chỉ đọc và chỉ cho phép máy chủ này, vì tên community được gửi không mã hóa.",
+  "transparency_oversight": "Minh bạch & giám sát",
+  "oversight_note": "Cách người tại máy được thông báo về giám sát chi tiết và truy cập từ xa, và ai được cảnh báo khi IT xem máy.",
+  "how_staff_are_told": "Cách thông báo cho nhân viên",
+  "how_staff_are_told_help": "Áp dụng cho giám sát chi tiết và màn hình từ xa, terminal và xem trực tiếp.",
+  "notice_written": "Thông báo bằng văn bản trên màn hình",
+  "notice_consent": "Họ phải chấp nhận trước khi bắt đầu",
+  "notice_none": "Không thông báo (im lặng)",
+  "alert_admins_when_watched": "Cảnh báo admin khi IT điều khiển hoặc xem máy",
+  "alert_admins_help": "Cảnh báo trên bảng điều khiển khi người không phải admin mở terminal từ xa, màn hình từ xa hoặc xem trực tiếp.",
+  "rules_intro": "Thông tin công ty, sức khỏe máy, bảo vệ dữ liệu, truy cập và dữ liệu được giữ.",
+  "network_intro": "Tìm thiết bị trên mạng và kết nối router để chặn hoặc giới hạn.",
+  "monitoring_intro": "Lịch sử, ảnh chụp màn hình và truy cập từ xa khá xâm phạm nên mặc định tắt và được thông báo cho nhân viên.",
+  "reports_intro": "Báo cáo PDF và Excel theo lịch và người nhận.",
+  "channels_intro": "Nơi gửi cảnh báo và ai được chạy lệnh.",
+  "system_intro": "Cập nhật phần mềm từ Git và cơ sở dữ liệu."
 }

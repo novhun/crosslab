@@ -114,5 +114,20 @@
   "router_unifi": "ສະແດງ ແລະບລັອກອຸປະກອນ. ຕ້ອງມີ UniFi OS console; ສ້າງ API key ໃນ Integrations.",
   "router_meraki": "ສະແດງ ແລະບລັອກອຸປະກອນ ຜ່ານ cloud ຂອງ Cisco. ສ້າງ API key ໃນໂປຣໄຟລ໌ Meraki ຂອງທ່ານ.",
   "router_iosxe": "ສະແດງອຸປະກອນເທົ່ານັ້ນ. ເປີດ RESTCONF ໃນ router ກ່ອນ.",
-  "router_snmp": "ສະແດງອຸປະກອນເທົ່ານັ້ນ. ສຳລັບ router ແລະ switch ທຸລະກິດທຸກຍີ່ຫໍ້: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE ແລະອື່ນໆ. ເປີດ SNMP v2c ໃນ router ແບບອ່ານຢ່າງດຽວ ແລະອະນຸຍາດສະເພາະ server ນີ້ ເພາະຊື່ community ຖືກສົ່ງໂດຍບໍ່ເຂົ້າລະຫັດ."
+  "router_snmp": "ສະແດງອຸປະກອນເທົ່ານັ້ນ. ສຳລັບ router ແລະ switch ທຸລະກິດທຸກຍີ່ຫໍ້: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE ແລະອື່ນໆ. ເປີດ SNMP v2c ໃນ router ແບບອ່ານຢ່າງດຽວ ແລະອະນຸຍາດສະເພາະ server ນີ້ ເພາະຊື່ community ຖືກສົ່ງໂດຍບໍ່ເຂົ້າລະຫັດ.",
+  "transparency_oversight": "ຄວາມໂປ່ງໃສ ແລະ ການກວດກາ",
+  "oversight_note": "ວິທີທີ່ຄົນຢູ່ເຄື່ອງຖືກບອກກ່ຽວກັບການຕິດຕາມລະອຽດ ແລະ ການເຂົ້າເຖິງທາງໄກ ແລະ ໃຜຖືກແຈ້ງເຕືອນເມື່ອ IT ເບິ່ງເຄື່ອງ.",
+  "how_staff_are_told": "ວິທີບອກພະນັກງານ",
+  "how_staff_are_told_help": "ນຳໃຊ້ກັບການຕິດຕາມລະອຽດ ແລະ ໜ້າຈໍທາງໄກ, terminal ແລະ ການເບິ່ງສົດ.",
+  "notice_written": "ແຈ້ງເປັນລາຍລັກອັກສອນເທິງໜ້າຈໍ",
+  "notice_consent": "ຕ້ອງຍອມຮັບກ່ອນເລີ່ມ",
+  "notice_none": "ບໍ່ແຈ້ງ (ງຽບ)",
+  "alert_admins_when_watched": "ແຈ້ງ admin ເມື່ອ IT ຄວບຄຸມ ຫຼື ເບິ່ງເຄື່ອງ",
+  "alert_admins_help": "ການແຈ້ງເຕືອນເທິງ dashboard ເມື່ອຄົນທີ່ບໍ່ແມ່ນ admin ເປີດ terminal ທາງໄກ, ໜ້າຈໍທາງໄກ ຫຼື ການເບິ່ງສົດ.",
+  "rules_intro": "ຂໍ້ມູນບໍລິສັດ, ສຸຂະພາບເຄື່ອງ, ການປົກປ້ອງຂໍ້ມູນ, ການເຂົ້າ ແລະ ສິ່ງທີ່ເກັບໄວ້.",
+  "network_intro": "ຊອກຫາອຸປະກອນໃນເຄືອຂ່າຍ ແລະ ເຊື່ອມ router ເພື່ອບລັອກ ຫຼື ຈຳກັດ.",
+  "monitoring_intro": "ປະຫວັດ, ພາບໜ້າຈໍ ແລະ ການເຂົ້າທາງໄກ ແມ່ນລະເມີດຄວາມເປັນສ່ວນຕົວ ດັ່ງນັ້ນຈຶ່ງປິດແຕ່ຕົ້ນ ແລະ ແຈ້ງພະນັກງານ.",
+  "reports_intro": "ລາຍງານ PDF ແລະ Excel ຕາມເວລາ ແລະ ຜູ້ຮັບ.",
+  "channels_intro": "ບ່ອນສົ່ງການແຈ້ງເຕືອນ ແລະ ໃຜແລ່ນຄຳສັ່ງໄດ້.",
+  "system_intro": "ອັບເດດຊອບແວຈາກ Git ແລະ database."
 }

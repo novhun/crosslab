@@ -10,7 +10,12 @@ import { JobModal } from "./Jobs";
 import { RemoteButtons } from "./RemoteStart";
 import { SeatingModal } from "./Seating";
 
-const t = page("lab"), machineText = page("devices");
+const t = page("lab"), machineText = page("devices"), netText = page("network");
+
+type Group = "type" | "os";
+const KINDS = ["computer", "phone", "printer", "camera", "router", "nas", "tv"] as const;
+const SYSTEMS = ["Windows", "macOS", "Linux", "iOS", "Android", "RouterOS"];
+const kindName = (k: string) => (KINDS.includes(k as (typeof KINDS)[number]) ? netText(`kind_${k as (typeof KINDS)[number]}`) : t("unknown_type"));
 
 const STATE_TEXT: Record<State, string> = { ok: t("normal"), warning: t("warning"), critical: t("critical"), blocked: t("cut_off"), offline: "Offline" };
 const LAYERS: [Layer, string][] = [["traffic", t("traffic")], ["heat", t("heat_cpu")], ["score", t("productivity")], ["labels", t("labels")]];
@@ -19,7 +24,7 @@ const RANKED: State[] = ["ok", "warning", "critical"];
 const owners = (d: Row): string => (d.assigned?.length ? d.assigned.map((a: Row) => a.name).join(", ") : d.assigned_user ?? "");
 
 /** Live machines and network devices as things that stand in a room. */
-function useItems() {
+function useItems(group: Group) {
   const devices = useGet<Row[]>("/devices").data;
   const net = useGet<Row>("/hosts").data;
   const alerts = useGet<Row[]>("/alerts").data;
@@ -41,7 +46,7 @@ function useItems() {
       const id = `d:${d.id}`;
       rows.set(id, d);
       items.push({
-        id, kind: server ? "server" : d.kind === "mobile" ? "device" : "pc", zone: server ? "server" : d.department_id ? `dept:${d.department_id}` : "none", name: d.name, person: d.person || undefined, sub: owners(d) ? `${t("assigned_to")}: ${owners(d)}` : d.ip || d.os, online: d.online,
+        id, kind: server ? "server" : d.kind === "mobile" ? "device" : "pc", model: "phone", zone: server ? "server" : d.department_id ? `dept:${d.department_id}` : "none", name: d.name, person: d.person || undefined, sub: owners(d) ? `${t("assigned_to")}: ${owners(d)}` : d.ip || d.os, online: d.online,
         state: d.isolated ? "blocked" : !d.online ? "offline" : (worst.get(d.id) ?? "ok"), cpu: m.cpu, mem: m.mem, disk: m.disks?.length ? Math.max(...m.disks.map((x: Row) => x.percent)) : undefined,
         temp: m.temp, rate: d.online ? ((m.sent ?? 0) + (m.recv ?? 0)) / 60 : 0, score: scores.get(d.id),
       });
@@ -50,16 +55,17 @@ function useItems() {
       if (h.device_id) continue; // it already stands there as a computer
       const id = `h:${h.id}`;
       rows.set(id, h);
-      items.push({ id, kind: h.protected ? "server" : "device", zone: h.protected ? "server" : "network", name: h.name, sub: h.name === h.ip ? h.vendor || h.mac : h.ip, online: h.online, rate: 0, state: h.blocked ? "blocked" : !h.online ? "offline" : h.trusted ? "ok" : "warning" });
+      items.push({ id, kind: h.protected ? "server" : "device", model: h.kind, zone: h.protected ? "server" : `net:${(group === "os" ? h.os : h.kind) || "?"}`, name: h.name, sub: [h.name !== h.ip && h.ip, h.os || h.vendor].filter(Boolean).join(" · ") || kindName(h.kind), online: h.online, rate: 0, state: h.blocked ? "blocked" : !h.online ? "offline" : h.trusted ? "ok" : "warning" });
     }
-    const names: Record<string, string> = { server: t("servers_router"), none: t("no_department"), network: t("devices_without_an_agent"), ...Object.fromEntries(departments.map((d) => [`dept:${d.id}`, d.name])) };
-    const order = ["server", ...departments.map((d) => `dept:${d.id}`), "none", "network"].filter((k) => items.some((i) => i.zone === k));
+    const names: Record<string, string> = { server: t("servers_router"), none: t("no_department"), ...Object.fromEntries([...(group === "os" ? SYSTEMS : KINDS), "?"].map((k) => [`net:${k}`, t("no_agent_group", { name: group === "type" ? kindName(k) : k === "?" ? t("unknown_os") : k })])), ...Object.fromEntries(departments.map((d) => [`dept:${d.id}`, d.name])) };
+    const order = ["server", ...departments.map((d) => `dept:${d.id}`), "none", ...(group === "os" ? SYSTEMS : KINDS).map((k) => `net:${k}`), "net:?"].filter((k) => items.some((i) => i.zone === k));
     return { items, rows, order, names, ready: !!devices && !!net, router: !!net?.router_can?.includes("block") };
-  }, [devices, net, alerts, departments, work]);
+  }, [devices, net, alerts, departments, work, group]);
 }
 
 export default function Lab({ dark }: { dark: boolean }) {
-  const lab = useItems();
+  const [group, setGroup] = useState<Group>("type");
+  const lab = useItems(group);
   const shell = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), scene = useRef<LabScene>(null);
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -119,7 +125,8 @@ export default function Lab({ dark }: { dark: boolean }) {
         <div className="lab-bar">
           <Select showSearch allowClear={false} value={null} optionFilterProp="label" placeholder={t("find_a_machine")} style={{ width: 210 }} getPopupContainer={() => shell.current!} onChange={(v: string | null) => v && open(v)} options={lab.items.map((i) => ({ value: i.id, label: [i.name, i.person, i.sub].filter(Boolean).join(" · ") }))} />
           <Button size="small" icon={<HomeOutlined />} onClick={() => { setOrbit(false); scene.current?.home(); }}>{t("all")}</Button>
-          {lab.order.map((k) => <Button key={k} size="small" onClick={() => { setOrbit(false); scene.current?.goZone(k); }}>{lab.names[k]}</Button>)}
+          {lab.order.map((k) => <Button key={k} size="small" onClick={() => { setOrbit(false); scene.current?.goZone(k); }}>{lab.names[k]} <b>{lab.items.filter((i) => i.zone === k).length}</b></Button>)}
+          {lab.items.some((i) => i.id.startsWith("h:")) && <Select<Group> size="small" value={group} aria-label={t("group_devices_without_an_agent")} title={t("group_devices_without_an_agent")} popupMatchSelectWidth={false} getPopupContainer={() => shell.current!} onChange={(v) => { setOrbit(false); setGroup(v); }} options={[{ value: "type", label: t("group_by_type") }, { value: "os", label: t("group_by_os") }]} />}
         </div>
         <div className="lab-bar">
           {LAYERS.map(([l, name]) => <label key={l}><Switch size="small" checked={layers[l]} onChange={(v) => setLayers({ ...layers, [l]: v })} /> {name}</label>)}
@@ -154,7 +161,8 @@ function One({ item, row, router, box, onFly, onClose }: { item: Item; row: Row;
   return (
     <aside className="lab-panel" aria-label={item.name}>
       <header><div><b>{item.name}</b><Tag color={COLORS[item.state]}>{STATE_TEXT[item.state]}</Tag></div><Space size={4}><Button size="small" type="text" icon={<AimOutlined />} aria-label={t("look_closer")} onClick={onFly} /><Button size="small" type="text" icon={<CloseOutlined />} aria-label={t("close")} onClick={onClose} /></Space></header>
-      <p>{agent ? `${row.os} ${row.os_version}` : row.vendor || row.mac}<br />{row.ip}</p>
+      <p>{agent ? `${row.os} ${row.os_version}` : <>{t("type")}: <b>{kindName(row.kind)}</b><br />OS: <b>{row.os || t("unknown_os")}</b>{(row.vendor || row.mac) && <><br />{row.vendor || row.mac}</>}</>}<br />{row.ip}</p>
+      {!agent && <p className="stat-label">{t("guessed_from_the_scan")}</p>}
       {agent && <p>{item.online && <><UserOutlined /> {item.person ? <>{t("using_it_now")}: <b>{item.person}</b></> : t("nobody_is_using_it")}<br /></>}{owners(row) && <>{t("assigned_to")}: {owners(row)}</>}</p>}
       {agent && !phone && item.online && <>
         <Bar name="CPU" v={item.cpu} /><Bar name="RAM" v={item.mem} /><Bar name="Disk" v={item.disk} />

@@ -7,7 +7,6 @@
   "labels": "Tên",
   "servers_router": "Máy chủ & router",
   "no_department": "Chưa có phòng ban",
-  "devices_without_an_agent": "Thiết bị không có agent",
   "this_browser_cannot_show_3d": "Trình duyệt này không hiển thị được 3D",
   "switch_on_webgl_or_use_the": "Hãy bật WebGL, hoặc dùng",
   "machine_list": "danh sách máy",
@@ -49,5 +48,13 @@
   "assigned_to": "Giao cho",
   "using_it_now": "Đang dùng",
   "nobody_is_using_it": "Không có ai dùng",
-  "in_use": "Đang được dùng"
+  "in_use": "Đang được dùng",
+  "type": "Loại",
+  "unknown_type": "Không rõ loại",
+  "unknown_os": "Không rõ HĐH",
+  "no_agent_group": "{name} · không có agent",
+  "group_devices_without_an_agent": "Nhóm thiết bị không có agent",
+  "group_by_type": "Nhóm theo loại",
+  "group_by_os": "Nhóm theo HĐH",
+  "guessed_from_the_scan": "Không có agent: loại và hệ điều hành được đoán từ kết quả quét."
 }

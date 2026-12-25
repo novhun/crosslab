@@ -137,3 +137,23 @@ def kind(ports: list[int], vendor: str, name: str, netbios=False, random_mac=Fal
     if 22 in p:
         return "computer"
     return "phone" if random_mac and not p else ""
+
+
+def system(kind: str, ports: list[int], vendor: str, name: str) -> str:
+    """The operating system, as far as the name and the open services give it away; "" when they do not. A guess: only an agent knows."""
+    p, v, n = set(ports), vendor.lower(), name.lower()
+    if re.search(r"macbook|imac|mac-?(mini|pro|studio)", n):
+        return "macOS"
+    if 62078 in p or re.search(r"iphone|ipad", n):
+        return "iOS"
+    if re.search(r"android|galaxy|redmi|oppo|vivo|pixel", n):
+        return "Android"
+    if 8291 in p or re.search(r"mikrotik|routerboard", v):
+        return "RouterOS"
+    if kind != "computer":
+        return ""
+    if 3389 in p or re.match(r"(desktop|laptop|win)-", n):
+        return "Windows"
+    if 5900 in p or 5000 in p:  # screen sharing, AirPlay
+        return "macOS"
+    return "Linux" if 22 in p else "Windows" if 445 in p else ""

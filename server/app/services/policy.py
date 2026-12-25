@@ -71,6 +71,7 @@ def device_policy(db: Session, d: Device) -> dict:
         "scanner_ports": list(identify.PORTS) if d.ip == lan_ip() else [],
         "servers": locate.addresses(db),
         "signin": {"required": seats.required(db, d), "offline": settings.get(db, "signin").offline},
+        "notice": settings.get(db, "oversight").staff_notice,
         "only_apps": apps.limit(db, d),
         "language": general.language,
         "texts": texts.load(general.language, "agent"),

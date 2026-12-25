@@ -114,5 +114,20 @@
   "router_unifi": "Shows and blocks devices. Needs a UniFi OS console; create an API key there under Integrations.",
   "router_meraki": "Shows and blocks devices, through Cisco's cloud. Create the API key in your Meraki profile.",
   "router_iosxe": "Only shows devices. Switch on RESTCONF on the router first.",
-  "router_snmp": "Only shows devices. For business routers and switches of any maker: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE and others. Switch on SNMP v2c on the router, read only, and allow only this server: the community name is sent unencrypted."
+  "router_snmp": "Only shows devices. For business routers and switches of any maker: Cisco, TP-Link, Huawei, D-Link, Ruijie, HPE and others. Switch on SNMP v2c on the router, read only, and allow only this server: the community name is sent unencrypted.",
+  "transparency_oversight": "Transparency & oversight",
+  "oversight_note": "How people at the machines are told about detailed monitoring and remote access, and who is alerted when IT watches a machine.",
+  "how_staff_are_told": "How staff are told",
+  "how_staff_are_told_help": "Applies to detailed monitoring and to remote screens, terminals and the live view.",
+  "notice_written": "Written notice on their screen",
+  "notice_consent": "They must accept it before it starts",
+  "notice_none": "No notice (silent)",
+  "alert_admins_when_watched": "Alert admins when IT controls or watches a machine",
+  "alert_admins_help": "A dashboard alert when someone who is not an admin opens a remote terminal, a remote screen or the live view.",
+  "rules_intro": "Company details, machine health, data protection, access and what is kept.",
+  "network_intro": "Find devices on the network and connect a router to block or limit them.",
+  "monitoring_intro": "History, screenshots and remote access are intrusive, so they start switched off and are announced to staff.",
+  "reports_intro": "Scheduled PDF and Excel reports, and who receives them.",
+  "channels_intro": "Where alerts are sent and which chats or people may run commands.",
+  "system_intro": "Software updates from Git and the database."
 }

@@ -65,5 +65,15 @@
   "back_within_a_minute": "将在一分钟内恢复连接",
   "refuse": "拒绝",
   "refuse_this_machine": "拒绝这台机器？",
-  "refuse_this_machine_help": "它将无法再次请求。以后只能用新的连接代码添加。"
+  "refuse_this_machine_help": "它将无法再次请求。以后只能用新的连接代码添加。",
+  "view_table": "表格",
+  "view_screens": "屏幕",
+  "screen": "屏幕",
+  "watch_live": "实时查看",
+  "live": "实时",
+  "stop": "停止",
+  "expand": "放大",
+  "snapshot": "截图",
+  "offline": "离线",
+  "screen_in_use": "屏幕查看中"
 }

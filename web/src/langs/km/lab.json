@@ -7,7 +7,6 @@
   "labels": "ឈ្មោះ",
   "servers_router": "Server និង Router",
   "no_department": "មិនទាន់មានផ្នែក",
-  "devices_without_an_agent": "ឧបករណ៍គ្មាន Agent",
   "this_browser_cannot_show_3d": "Browser នេះបើក 3D មិនបានទេ",
   "switch_on_webgl_or_use_the": "សូមបើក WebGL ឬប្រើ",
   "machine_list": "បញ្ជីម៉ាស៊ីន",
@@ -49,5 +48,13 @@
   "assigned_to": "ចាត់ឱ្យ",
   "using_it_now": "កំពុងប្រើ",
   "nobody_is_using_it": "គ្មានអ្នកកំពុងប្រើ",
-  "in_use": "មានអ្នកប្រើ"
+  "in_use": "មានអ្នកប្រើ",
+  "type": "ប្រភេទ",
+  "unknown_type": "មិនស្គាល់ប្រភេទ",
+  "unknown_os": "មិនស្គាល់ OS",
+  "no_agent_group": "{name} · គ្មាន agent",
+  "group_devices_without_an_agent": "ដាក់ឧបករណ៍គ្មាន agent ជាក្រុម",
+  "group_by_type": "ក្រុមតាមប្រភេទ",
+  "group_by_os": "ក្រុមតាម OS",
+  "guessed_from_the_scan": "គ្មាន agent៖ ប្រភេទ និង OS ជាការស្មានពីការស្កេន។"
 }

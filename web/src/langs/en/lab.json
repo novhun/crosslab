@@ -7,7 +7,6 @@
   "labels": "Labels",
   "servers_router": "Servers & router",
   "no_department": "No department",
-  "devices_without_an_agent": "Devices without an agent",
   "this_browser_cannot_show_3d": "This browser cannot show 3D",
   "switch_on_webgl_or_use_the": "Switch on WebGL, or use the",
   "machine_list": "machine list",
@@ -49,5 +48,13 @@
   "assigned_to": "Assigned to",
   "using_it_now": "Using it now",
   "nobody_is_using_it": "Nobody is using it",
-  "in_use": "In use"
+  "in_use": "In use",
+  "type": "Type",
+  "unknown_type": "Unknown type",
+  "unknown_os": "Unknown OS",
+  "no_agent_group": "{name} · no agent",
+  "group_devices_without_an_agent": "Group devices without an agent",
+  "group_by_type": "Group by type",
+  "group_by_os": "Group by OS",
+  "guessed_from_the_scan": "No agent here: type and OS are guessed from the scan."
 }

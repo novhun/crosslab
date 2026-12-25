@@ -174,7 +174,7 @@ class Screen:
 def screen(ws, local, payload: dict, control: bool) -> None:
     s = Screen(ws, control)
     local.screen = s
-    local.outbox.append({"type": "remote_screen", "ask": payload.get("ask", True), "by": payload.get("by", ""), "reason": payload.get("reason", "")})
+    local.outbox.append({"type": "remote_screen", "ask": payload.get("ask", True), "notice": payload.get("notice", "written"), "by": payload.get("by", ""), "reason": payload.get("reason", "")})
 
     def watch():  # the person signed out, or the tray app was closed
         while not s.over.wait(5):

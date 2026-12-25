@@ -41,6 +41,7 @@ export default function Network() {
       <Grid loading={isLoading} dataSource={rows} extra={<Select allowClear placeholder={t("all")} style={{ width: 190 }} value={show} onChange={setShow} options={[{ value: "online", label: "Online" }, { value: "unknown", label: t("unknown") }, { value: "blocked", label: t("blocked") }, { value: "agentless", label: t("without_an_agent") }, ...KINDS.map((k) => ({ value: k, label: t(`kind_${k}`) }))]} />} columns={[
         { title: t("name"), dataIndex: "name", sorter: (a, b) => a.name.localeCompare(b.name), render: (v, h) => <Space>{h.device_id ? <Link to={`/devices/${h.device_id}`}>{h.device}</Link> : v}{h.blocked && <Tag color="red">{t("blocked")}</Tag>}{!h.trusted && !h.blocked && <Tag color="gold">{t("unknown")}</Tag>}</Space> },
         { title: t("kind"), dataIndex: "kind", render: (v: Kind) => (KINDS.includes(v) ? t(`kind_${v}`) : "–") },
+        { title: "OS", dataIndex: "os", render: (v) => v || "–" },
         { title: t("status"), dataIndex: "online", render: (v) => <Dot status={v ? "success" : "default"} text={v ? "Online" : "Offline"} /> },
         { title: "IP", dataIndex: "ip", sorter: (a, b) => ipKey(a.ip).localeCompare(ipKey(b.ip)) },
         { title: "MAC", dataIndex: "mac", render: (v) => (v ? <code>{v}</code> : "–") },

@@ -65,5 +65,15 @@
   "back_within_a_minute": "វានឹងភ្ជាប់វិញក្នុងមួយនាទី",
   "refuse": "បដិសេធ",
   "refuse_this_machine": "បដិសេធម៉ាស៊ីននេះ?",
-  "refuse_this_machine_help": "វាមិនអាចសុំម្តងទៀតបានទេ។ ពេលក្រោយត្រូវប្រើកូដភ្ជាប់ថ្មី។"
+  "refuse_this_machine_help": "វាមិនអាចសុំម្តងទៀតបានទេ។ ពេលក្រោយត្រូវប្រើកូដភ្ជាប់ថ្មី។",
+  "view_table": "តារាង",
+  "view_screens": "អេក្រង់",
+  "screen": "អេក្រង់",
+  "watch_live": "មើលផ្ទាល់",
+  "live": "ផ្ទាល់",
+  "stop": "បញ្ឈប់",
+  "expand": "ពង្រីក",
+  "snapshot": "រូបភាព",
+  "offline": "Offline",
+  "screen_in_use": "កំពុងមើលអេក្រង់"
 }

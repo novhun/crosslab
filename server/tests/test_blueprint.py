@@ -748,7 +748,7 @@ def test_scan_with_the_help_of_an_agent(admin, enroll, db, monkeypatch):
     assert not r["by_ip"] and did == [("neighbours", {"networks": ["192.168.1.0/24"]}, [])]
     hosts = {h["mac"]: h for h in admin.get("/api/hosts").json()["hosts"]}
     assert hosts.keys() == {PHONE, "00:11:32:00:00:05"}
-    assert (hosts[PHONE]["name"], hosts[PHONE]["kind"], hosts[PHONE]["ports"]) == ("OFFICE-PRN", "printer", "80,9100") and hosts["00:11:32:00:00:05"]["kind"] == "nas"
+    assert (hosts[PHONE]["name"], hosts[PHONE]["kind"], hosts[PHONE]["ports"]) == ("OFFICE-PRN", "printer", "80,9100") and hosts[PHONE]["os"] == "" and hosts["00:11:32:00:00:05"]["kind"] == "nas"
     from app.models import Command
     assert not db.query(Command).filter_by(type="neighbours").count()
 
@@ -766,6 +766,9 @@ def test_what_a_device_says_about_itself():
         identify._name(b"\xc0\x00", 0)  # points at itself
     k = identify.kind
     assert [k([53, 80], "", ""), k([62078], "", ""), k([], "(random address)", "", random_mac=True), k([554, 80], "", ""), k([445], "", ""), k([], "", "")] == ["router", "phone", "phone", "camera", "computer", ""]
+    s = identify.system
+    assert [s("phone", [62078], "", ""), s("phone", [], "", "Android-2"), s("computer", [445], "Intel", "DESKTOP-1"), s("computer", [445], "", "TYS-MACBOOK-PRO"), s("computer", [5000], "", "x"), s("computer", [22, 80], "", ""),
+            s("router", [8291], "", ""), s("camera", [80, 554], "", ""), s("phone", [], "", "")] == ["iOS", "Android", "Windows", "macOS", "macOS", "Linux", "RouterOS", "", ""]
 
 
 # ---------- other makers' routers ----------

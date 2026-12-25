@@ -65,5 +65,15 @@
   "back_within_a_minute": "It will be back within a minute",
   "refuse": "Refuse",
   "refuse_this_machine": "Refuse this machine?",
-  "refuse_this_machine_help": "It cannot ask again. Later it can only be added with a new connection code."
+  "refuse_this_machine_help": "It cannot ask again. Later it can only be added with a new connection code.",
+  "view_table": "Table",
+  "view_screens": "Screens",
+  "screen": "Screen",
+  "watch_live": "Watch live",
+  "live": "Live",
+  "stop": "Stop",
+  "expand": "Expand",
+  "snapshot": "Snapshot",
+  "offline": "Offline",
+  "screen_in_use": "Screen in use"
 }

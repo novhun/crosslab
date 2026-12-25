@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..db import after_commit, as_dict, get_db
 from ..models import Device, NetworkHost, Setting, User
 from ..security import client_ip, operator, viewer
-from ..services import audit, discovery, router as mikrotik, settings
+from ..services import audit, discovery, identify, router as mikrotik, settings
 from ..services.alerts import clear_global
 from ..services.hub import hub
 from .devices import ReasonIn
@@ -30,7 +30,7 @@ def hosts(_: User = Depends(viewer), db: Session = Depends(get_db)):
     for h in db.scalars(select(NetworkHost).order_by(NetworkHost.online.desc(), NetworkHost.ip)):
         d = agents.get(h.mac)
         dept = d.department if d else None
-        out.append({**as_dict(h), "mac": h.mac if discovery.has_mac(h.mac) else "", "name": h.name, "device_id": d.id if d else None, "device": d.name if d else None, "department": dept.name if dept else None,
+        out.append({**as_dict(h), "mac": h.mac if discovery.has_mac(h.mac) else "", "name": h.name, "device_id": d.id if d else None, "device": d.name if d else None, "os": d.os if d else identify.system(h.kind, [int(p) for p in h.ports.split(",") if p], h.vendor, h.hostname), "department": dept.name if dept else None,
                     "random_mac": discovery.is_random(h.mac), "protected": h.ip in protected,
                     "effective_down": h.limit_down or (dept.limit_down if dept else 0), "effective_up": h.limit_up or (dept.limit_up if dept else 0)})
     value = lambda key: row.value if (row := db.get(Setting, key)) else None

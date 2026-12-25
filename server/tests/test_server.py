@@ -445,3 +445,24 @@ def test_copy_to_another_database(admin, enroll, tmp_path):
         assert s.scalar(select(Device.hostname)) == "PC-1"
     with pytest.raises(SystemExit):
         migrate.copy_all(engine, e)
+
+
+def test_oversight_consent_and_admin_alert(admin, enroll, db):
+    """Consent makes the agent ask; admins are alerted when someone who is not an admin watches a machine."""
+    pc = enroll("PC-1")
+    o = login_as(admin, "operator")
+    admin.put("/api/settings/oversight", json={"staff_notice": "consent", "alert_admin": True})
+    last = lambda: db.scalars(select(Command).where(Command.device_id == pc.id, Command.type == "remote")).all()[-1]
+    r = o.post(f"/api/devices/{pc.id}/remote", json={"kind": "screen", "reason": "help the user"})
+    assert r.status_code == 200, r.text
+    assert last().payload["ask"] is True and last().payload["notice"] == "consent"
+    assert db.scalar(select(Alert).where(Alert.type == "oversight")) is not None
+
+    # An admin's own session raises no alert, and "none" leaves asking to the remote setting.
+    db.query(Alert).delete()
+    db.commit()
+    admin.put("/api/settings/remote", json={"ask_user": False})
+    admin.put("/api/settings/oversight", json={"staff_notice": "none", "alert_admin": True})
+    assert admin.post(f"/api/devices/{pc.id}/remote", json={"kind": "screen", "reason": "admin look"}).status_code == 200
+    assert last().payload["ask"] is False and last().payload["notice"] == "none"
+    assert db.scalar(select(Alert).where(Alert.type == "oversight")) is None

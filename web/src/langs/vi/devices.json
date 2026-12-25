@@ -65,5 +65,15 @@
   "back_within_a_minute": "Máy sẽ kết nối lại trong một phút",
   "refuse": "Từ chối",
   "refuse_this_machine": "Từ chối máy này?",
-  "refuse_this_machine_help": "Máy sẽ không thể xin lại. Sau này chỉ có thể thêm bằng mã kết nối mới."
+  "refuse_this_machine_help": "Máy sẽ không thể xin lại. Sau này chỉ có thể thêm bằng mã kết nối mới.",
+  "view_table": "Bảng",
+  "view_screens": "Màn hình",
+  "screen": "Màn hình",
+  "watch_live": "Xem trực tiếp",
+  "live": "Trực tiếp",
+  "stop": "Dừng",
+  "expand": "Mở rộng",
+  "snapshot": "Ảnh chụp",
+  "offline": "Ngoại tuyến",
+  "screen_in_use": "Đang xem màn hình"
 }

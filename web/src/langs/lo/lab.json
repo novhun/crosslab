@@ -7,7 +7,6 @@
   "labels": "ຊື່",
   "servers_router": "ເຊີບເວີ ແລະ router",
   "no_department": "ບໍ່ມີພະແນກ",
-  "devices_without_an_agent": "ອຸປະກອນທີ່ບໍ່ມີ agent",
   "this_browser_cannot_show_3d": "ບຣາວເຊີນີ້ສະແດງ 3D ບໍ່ໄດ້",
   "switch_on_webgl_or_use_the": "ເປີດ WebGL, ຫຼື ໃຊ້",
   "machine_list": "ລາຍຊື່ເຄື່ອງ",
@@ -49,5 +48,13 @@
   "assigned_to": "ມອບໝາຍໃຫ້",
   "using_it_now": "ກຳລັງໃຊ້",
   "nobody_is_using_it": "ບໍ່ມີໃຜໃຊ້",
-  "in_use": "ມີຄົນໃຊ້"
+  "in_use": "ມີຄົນໃຊ້",
+  "type": "ປະເພດ",
+  "unknown_type": "ບໍ່ຮູ້ປະເພດ",
+  "unknown_os": "ບໍ່ຮູ້ OS",
+  "no_agent_group": "{name} · ບໍ່ມີ agent",
+  "group_devices_without_an_agent": "ຈັດກຸ່ມອຸປະກອນທີ່ບໍ່ມີ agent",
+  "group_by_type": "ກຸ່ມຕາມປະເພດ",
+  "group_by_os": "ກຸ່ມຕາມ OS",
+  "guessed_from_the_scan": "ບໍ່ມີ agent: ປະເພດ ແລະ OS ຄາດເດົາຈາກການສະແກນ."
 }

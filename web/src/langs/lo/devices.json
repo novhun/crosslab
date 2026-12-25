@@ -65,5 +65,15 @@
   "back_within_a_minute": "ຈະເຊື່ອມຕໍ່ຄືນພາຍໃນໜຶ່ງນາທີ",
   "refuse": "ປະຕິເສດ",
   "refuse_this_machine": "ປະຕິເສດເຄື່ອງນີ້?",
-  "refuse_this_machine_help": "ມັນຈະຂໍອີກບໍ່ໄດ້. ຕໍ່ໄປຕ້ອງໃຊ້ລະຫັດເຊື່ອມຕໍ່ໃໝ່."
+  "refuse_this_machine_help": "ມັນຈະຂໍອີກບໍ່ໄດ້. ຕໍ່ໄປຕ້ອງໃຊ້ລະຫັດເຊື່ອມຕໍ່ໃໝ່.",
+  "view_table": "ຕາຕະລາງ",
+  "view_screens": "ໜ້າຈໍ",
+  "screen": "ໜ້າຈໍ",
+  "watch_live": "ເບິ່ງສົດ",
+  "live": "ສົດ",
+  "stop": "ຢຸດ",
+  "expand": "ຂະຫຍາຍ",
+  "snapshot": "ພາບຈັບ",
+  "offline": "ອອບໄລນ໌",
+  "screen_in_use": "ກຳລັງເບິ່ງໜ້າຈໍ"
 }
