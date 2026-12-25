@@ -12,24 +12,31 @@ Usage:
   ./version.sh show
   ./version.sh check
   ./version.sh notes <version>
-  ./version.sh <patch|minor|major|X.Y.Z> [options]
+  ./version.sh <auto|patch|minor|major|X.Y.Z> [options]
 
 Options (for bumping a new version):
-  --note, -m <text>   Add a change/feature bullet to the new version in CHANGELOG.md (repeatable)
-  --next <text>       Add an upcoming feature bullet under ## [Unreleased] for the next version (repeatable)
-  --date <YYYY-MM-DD> Override release date (default: today)
-  --title <text>      Custom git commit message (default: chore(release): v<NEW>)
-  --no-git-log        Skip auto-collecting git commits since the last tag/version change
-  --commit            Stage and commit updated version and doc files
-  --tag               Create annotated git tag v<NEW> (implies --commit)
-  --push              Push current branch and tag v<NEW> to origin to trigger GitHub Actions (implies --commit --tag)
-  --allow-dirty       Allow --commit/--tag/--push when other uncommitted files exist
-  --dry-run           Preview all updates without modifying files or git state
-  -h, --help          Show this help message
+  --gen <mode>          Release doc generator: python (default), agy, or auto (agy with python fallback)
+  --agy-model <model>   Optional model passed to `agy --model` when using --gen agy|auto
+  --agy-timeout <dur>   Timeout passed to `agy --print-timeout` (default: 120s)
+  --note, -m <text>     Add a change/feature bullet to the new version in CHANGELOG.md (repeatable)
+  --next <text>         Add an upcoming feature bullet under ## [Unreleased] for the next version (repeatable)
+  --date <YYYY-MM-DD>   Override release date (default: today)
+  --title <text>        Custom git commit message (default: chore(release): v<NEW>)
+  --no-git-log          Skip auto-collecting git commits since the last tag/version change
+  --build               Run ./build.sh after updating version and docs (skipped on --dry-run)
+  --commit              Stage and commit updated version and doc files
+  --tag                 Create annotated git tag v<NEW> (implies --commit)
+  --push                Push current branch and tag v<NEW> to origin to trigger GitHub Actions (implies --commit --tag)
+  --allow-dirty         Allow --commit/--tag/--push when other uncommitted files exist
+  --dry-run             Preview all updates without modifying files or git state
+  -h, --help            Show this help message
 
 Examples:
   ./version.sh show
   ./version.sh check
+  ./version.sh auto --gen python --dry-run
+  ./version.sh auto --gen agy --dry-run
+  ./version.sh minor --gen agy --next "macOS notarization" --build
   ./version.sh minor --note "Add auto-release GitHub Action" --next "macOS notarization" --dry-run
   ./version.sh patch --note "Fix agent reconnect delay" --push
   ./version.sh 2.0.0 --note "Major dashboard redesign" --tag
@@ -48,6 +55,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import date
@@ -96,7 +104,7 @@ def get_versions() -> dict[str, str | None]:
 
     readme_file = ROOT / "README.md"
     if readme_file.exists():
-        hits = sorted(set(re.findall(r"CrossLab-Agent-(\d+\.\d+\.\d+)-", readme_file.read_text(encoding="utf-8"))))
+        hits = sorted(set(re.findall(r"CrossLab-(?:Agent|Desktop)-(\d+\.\d+\.\d+)-", readme_file.read_text(encoding="utf-8"))))
         out["README.md"] = ", ".join(hits) if hits else None
 
     return out
@@ -135,17 +143,30 @@ def clean_bullets(text: str) -> list[str]:
     return items
 
 
+def git_commit_range(tag: str) -> str:
+    if not (ROOT / ".git").exists():
+        return ""
+    last_ver_commit = git_out("log", "-n", "1", "--pretty=format:%H", "--", "VERSION")
+    if tag and last_ver_commit:
+        r = subprocess.run(["git", "merge-base", "--is-ancestor", tag, last_ver_commit], cwd=ROOT)
+        if r.returncode == 0:
+            return f"{last_ver_commit}..HEAD"
+        return f"{tag}..HEAD"
+    if tag:
+        return f"{tag}..HEAD"
+    if last_ver_commit:
+        return f"{last_ver_commit}..HEAD"
+    return ""
+
+
 def collect_git_commits(tag: str) -> list[str]:
     if not (ROOT / ".git").exists():
         return []
-    if tag:
-        log = git_out("log", f"{tag}..HEAD", "--no-merges", "--pretty=format:%s")
+    rev_range = git_commit_range(tag)
+    if rev_range:
+        log = git_out("log", rev_range, "--no-merges", "--pretty=format:%s")
     else:
-        last_ver_commit = git_out("log", "-n", "1", "--pretty=format:%H", "--", "VERSION")
-        if last_ver_commit:
-            log = git_out("log", f"{last_ver_commit}..HEAD", "--no-merges", "--pretty=format:%s")
-        else:
-            log = git_out("log", "-n", "15", "--no-merges", "--pretty=format:%s")
+        log = git_out("log", "-n", "15", "--no-merges", "--pretty=format:%s")
     skip_prefixes = ("chore(release):", "release:")
     commits: list[str] = []
     for line in log.splitlines():
@@ -155,6 +176,143 @@ def collect_git_commits(tag: str) -> list[str]:
         if s not in commits:
             commits.append(s)
     return commits
+
+
+def collect_git_diff_stat(tag: str) -> str:
+    if not (ROOT / ".git").exists():
+        return ""
+    rev_range = git_commit_range(tag)
+    if rev_range:
+        return git_out("diff", "--stat", rev_range)
+    return git_out("status", "--short")
+
+
+def infer_bump_python(tag: str, commits: list[str]) -> str:
+    rev_range = git_commit_range(tag)
+    bodies = git_out("log", rev_range, "--no-merges", "--pretty=format:%B") if rev_range else "\n".join(commits)
+    if "BREAKING CHANGE" in bodies or any(re.match(r"^[a-z]+(\([^)]+\))?!:", c) for c in commits):
+        return "major"
+    if any(re.match(r"^feat(\([^)]+\))?:", c, re.IGNORECASE) for c in commits):
+        return "minor"
+    return "patch"
+
+
+def extract_json_object(text: str) -> dict:
+    raw = text.strip()
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        pass
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw, re.DOTALL | re.IGNORECASE)
+    if fenced:
+        parsed = json.loads(fenced.group(1))
+        if isinstance(parsed, dict):
+            return parsed
+    start, end = raw.find("{"), raw.rfind("}")
+    if start != -1 and end > start:
+        parsed = json.loads(raw[start : end + 1])
+        if isinstance(parsed, dict):
+            return parsed
+    raise ValueError("Could not find a valid JSON object in agy response")
+
+
+def generate_with_agy(
+    current: str,
+    spec: str,
+    commits: list[str],
+    diff_stat: str,
+    unreleased: list[str],
+    user_notes: list[str],
+    user_next: list[str],
+    model: str,
+    timeout: str,
+) -> dict:
+    agy_bin = shutil.which("agy")
+    if not agy_bin:
+        raise RuntimeError("`agy` CLI was not found in PATH")
+
+    commits_txt = "\n".join(f"- {c}" for c in commits) if commits else "- (no new commits)"
+    unreleased_txt = "\n".join(f"- {u}" for u in unreleased) if unreleased else "- (none)"
+    notes_txt = "\n".join(f"- {n}" for n in user_notes) if user_notes else "- (none)"
+    next_txt = "\n".join(f"- {n}" for n in user_next) if user_next else "- (none)"
+    diff_txt = diff_stat[:3000] if diff_stat else "(none)"
+
+    bump_rule = (
+        'Choose "bump" from "patch", "minor", or "major" based on semver.'
+        if spec == "auto"
+        else f'Set "bump" to "{spec}".'
+    )
+
+    prompt = (
+        "You are generating release version metadata and CHANGELOG notes for the CrossLab project.\n"
+        f"Current version: {current}\n"
+        f"Requested version target: {spec}\n"
+        f"{bump_rule}\n\n"
+        "Git commits since last release/version bump:\n"
+        f"{commits_txt}\n\n"
+        "Diff summary:\n"
+        f"{diff_txt}\n\n"
+        "Existing [Unreleased] notes:\n"
+        f"{unreleased_txt}\n\n"
+        "Extra user notes for this release:\n"
+        f"{notes_txt}\n\n"
+        "User planned items for next release:\n"
+        f"{next_txt}\n\n"
+        "Return ONLY valid JSON (no prose, no explanations) matching this exact schema:\n"
+        '{"bump": "patch|minor|major", "notes": ["concise user-facing bullet"], "next": ["optional upcoming feature bullet"]}\n'
+        "Rules:\n"
+        "- Do not edit files or run shell commands.\n"
+        "- Write concise, clear, accurate release bullets based strictly on the commits and notes above.\n"
+        "- Include 1-3 short realistic suggestions in \"next\" only if helpful, or keep it [].\n"
+    )
+
+    cmd = [
+        agy_bin,
+        "-p",
+        prompt,
+        "--output-format",
+        "text",
+        "--disable-slash-commands",
+        "--sandbox",
+        "--print-timeout",
+        timeout,
+    ]
+    if model:
+        cmd += ["--model", model]
+
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout).strip()[-400:] or f"exit code {proc.returncode}"
+        raise RuntimeError(f"agy failed: {err}")
+
+    data = extract_json_object(proc.stdout)
+    bump = str(data.get("bump", "")).strip()
+    if spec == "auto":
+        if bump not in ("patch", "minor", "major"):
+            clean = bump[1:] if bump.startswith("v") else bump
+            if not SEMVER_RE.match(clean):
+                raise RuntimeError(f"agy returned invalid bump value: {bump!r}")
+            bump = clean
+    else:
+        bump = spec
+
+    def as_list(val) -> list[str]:
+        if not isinstance(val, list):
+            return []
+        out_items: list[str] = []
+        for entry in val:
+            s = str(entry).strip().lstrip("-* ").strip()
+            if s and s not in out_items:
+                out_items.append(s)
+        return out_items
+
+    return {
+        "bump": bump,
+        "notes": as_list(data.get("notes")),
+        "next": as_list(data.get("next")),
+    }
 
 
 def bump_version(current: str, spec: str) -> str:
@@ -263,12 +421,66 @@ def cmd_bump() -> None:
         raise SystemExit(f"Error: --date '{rel_date}' must be YYYY-MM-DD")
     dry_run = os.environ.get("DRY_RUN") == "1"
     include_git = os.environ.get("NO_GIT_LOG") != "1"
+    gen_mode = os.environ.get("GEN_MODE", "python").strip().lower()
+    agy_model = os.environ.get("AGY_MODEL", "").strip()
+    agy_timeout = os.environ.get("AGY_TIMEOUT", "120s").strip()
+    if gen_mode not in ("python", "agy", "auto"):
+        raise SystemExit(f"Error: invalid --gen mode '{gen_mode}'. Use python, agy, or auto")
     notes = json.loads(os.environ.get("NOTES_JSON", "[]"))
     next_items = json.loads(os.environ.get("NEXT_JSON", "[]"))
 
     current = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-    new_ver = bump_version(current, spec)
     tag = latest_tag()
+    commits = collect_git_commits(tag) if include_git else []
+
+    changelog_rel = "CHANGELOG.md"
+    changelog_path = ROOT / changelog_rel
+    if changelog_path.exists():
+        cl_text = changelog_path.read_text(encoding="utf-8")
+    else:
+        cl_text = (
+            "# Changelog\n\n"
+            "All notable changes to CrossLab are documented in this file.\n"
+            "Versions follow [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).\n\n"
+            "## [Unreleased]\n\n"
+            f"- {PLACEHOLDER}\n"
+        )
+    unreleased_existing = clean_bullets(extract_section(cl_text, "Unreleased"))
+
+    used_gen = gen_mode
+    resolved_spec = spec
+    gen_notes: list[str] = []
+    gen_next: list[str] = []
+
+    if gen_mode in ("agy", "auto"):
+        try:
+            diff_stat = collect_git_diff_stat(tag) if include_git else ""
+            agy_res = generate_with_agy(
+                current=current,
+                spec=spec,
+                commits=commits,
+                diff_stat=diff_stat,
+                unreleased=unreleased_existing,
+                user_notes=notes,
+                user_next=next_items,
+                model=agy_model,
+                timeout=agy_timeout,
+            )
+            used_gen = "agy"
+            if spec == "auto":
+                resolved_spec = agy_res["bump"]
+            gen_notes = agy_res["notes"]
+            gen_next = agy_res["next"]
+        except (RuntimeError, ValueError, json.JSONDecodeError, OSError) as exc:
+            if gen_mode == "agy":
+                raise SystemExit(f"Error: {exc}")
+            print(f"WARN: falling back to python generator ({exc})", file=sys.stderr)
+            used_gen = "python (fallback from agy)"
+
+    if resolved_spec == "auto":
+        resolved_spec = infer_bump_python(tag, commits)
+
+    new_ver = bump_version(current, resolved_spec)
 
     # Check if tag already exists locally
     if (ROOT / ".git").exists():
@@ -308,39 +520,25 @@ def cmd_bump() -> None:
     readme_rel = "README.md"
     if (ROOT / readme_rel).exists():
         text = read_text(readme_rel)
-        new_text, count = re.subn(r"(CrossLab-Agent-)\d+\.\d+\.\d+(-)", rf"\g<1>{new_ver}\g<2>", text)
+        new_text, count = re.subn(r"(CrossLab-(?:Agent|Desktop)-)\d+\.\d+\.\d+(-)", rf"\g<1>{new_ver}\g<2>", text)
         if count:
             planned[readme_rel] = new_text
             summary.append(f"{readme_rel}: {count} installer filename(s) updated to {new_ver}")
 
     # Build CHANGELOG.md update
-    changelog_rel = "CHANGELOG.md"
-    changelog_path = ROOT / changelog_rel
-    if changelog_path.exists():
-        cl_text = changelog_path.read_text(encoding="utf-8")
-    else:
-        cl_text = (
-            "# Changelog\n\n"
-            "All notable changes to CrossLab are documented in this file.\n"
-            "Versions follow [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`).\n\n"
-            "## [Unreleased]\n\n"
-            f"- {PLACEHOLDER}\n"
-        )
-
-    unreleased_existing = clean_bullets(extract_section(cl_text, "Unreleased"))
     release_items: list[str] = []
-    for item in [*unreleased_existing, *[n.strip() for n in notes if n.strip()]]:
+    if used_gen == "agy":
+        candidates = [*unreleased_existing, *[n.strip() for n in notes if n.strip()], *gen_notes]
+    else:
+        candidates = [*unreleased_existing, *[n.strip() for n in notes if n.strip()], *commits]
+    for item in candidates:
         if item and item not in release_items:
             release_items.append(item)
-    if include_git:
-        for c in collect_git_commits(tag):
-            if c not in release_items:
-                release_items.append(c)
     if not release_items:
         release_items.append(f"Release CrossLab {new_ver}.")
 
     new_unreleased_items: list[str] = []
-    for item in next_items:
+    for item in [*next_items, *gen_next]:
         s = item.strip()
         if s and s not in new_unreleased_items:
             new_unreleased_items.append(s)
@@ -366,6 +564,7 @@ def cmd_bump() -> None:
     planned[changelog_rel] = new_cl
     summary.append(f"{changelog_rel}: added [{new_ver}] ({len(release_items)} item(s)) and refreshed [Unreleased]")
 
+    print(f"Generator:    {used_gen}")
     print(f"Version bump: {current} -> {new_ver} ({rel_date})")
     for line in summary:
         print(f"  - {line}")
@@ -441,7 +640,11 @@ NOTES_LIST=()
 NEXT_LIST=()
 REL_DATE=""
 COMMIT_TITLE=""
+GEN_MODE="python"
+AGY_MODEL=""
+AGY_TIMEOUT="120s"
 NO_GIT_LOG=0
+DO_BUILD=0
 DO_COMMIT=0
 DO_TAG=0
 DO_PUSH=0
@@ -450,6 +653,25 @@ DRY_RUN=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --gen)
+      [[ $# -ge 2 ]] || { echo "Error: --gen requires python, agy, or auto" >&2; exit 1; }
+      GEN_MODE="$2"
+      shift 2
+      ;;
+    --agy-model)
+      [[ $# -ge 2 ]] || { echo "Error: --agy-model requires a value" >&2; exit 1; }
+      AGY_MODEL="$2"
+      shift 2
+      ;;
+    --agy-timeout)
+      [[ $# -ge 2 ]] || { echo "Error: --agy-timeout requires a duration (e.g. 120s)" >&2; exit 1; }
+      AGY_TIMEOUT="$2"
+      shift 2
+      ;;
+    --build)
+      DO_BUILD=1
+      shift
+      ;;
     --note|-m)
       [[ $# -ge 2 ]] || { echo "Error: $1 requires a value" >&2; exit 1; }
       NOTES_LIST+=("$2")
@@ -530,6 +752,9 @@ trap 'rm -f "$META_FILE"' EXIT
 NOTES_JSON="$NOTES_JSON" \
 NEXT_JSON="$NEXT_JSON" \
 REL_DATE="$REL_DATE" \
+GEN_MODE="$GEN_MODE" \
+AGY_MODEL="$AGY_MODEL" \
+AGY_TIMEOUT="$AGY_TIMEOUT" \
 NO_GIT_LOG="$NO_GIT_LOG" \
 DRY_RUN="$DRY_RUN" \
 META_FILE="$META_FILE" \
@@ -538,6 +763,21 @@ run_py bump "$TARGET"
 NEW_VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["new_version"])' "$META_FILE")"
 TAG_NAME="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["tag"])' "$META_FILE")"
 COMMIT_MSG="${COMMIT_TITLE:-chore(release): ${TAG_NAME}}"
+
+if [[ "$DO_BUILD" -eq 1 ]]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo ""
+    echo "Dry run build step:"
+    echo "  ./build.sh"
+  elif [[ -x "$ROOT_DIR/build.sh" ]]; then
+    echo ""
+    echo "==> Building installers for CrossLab $NEW_VERSION..."
+    "$ROOT_DIR/build.sh"
+  else
+    echo "Error: build.sh not found or not executable" >&2
+    exit 1
+  fi
+fi
 
 if [[ "$DO_COMMIT" -eq 1 ]]; then
   BRANCH="$(git rev-parse --abbrev-ref HEAD)"
