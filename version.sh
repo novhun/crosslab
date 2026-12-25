@@ -9,6 +9,8 @@ usage() {
 CrossLab version & release helper.
 
 Usage:
+  ./version.sh                  (interactive menu: enter 0, 1, 2, 3, ...)
+  ./version.sh menu
   ./version.sh show
   ./version.sh check
   ./version.sh notes <version>
@@ -605,12 +607,159 @@ else:
 PY
 }
 
+interactive_menu() {
+  local current next_patch next_minor next_major choice gen_choice action_choice note_txt next_txt ver_input
+  current="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+  next_patch="$(python3 -c 'import sys; a,b,c = map(int, sys.argv[1].split(".")); print(f"{a}.{b}.{c+1}")' "$current")"
+  next_minor="$(python3 -c 'import sys; a,b,c = map(int, sys.argv[1].split(".")); print(f"{a}.{b+1}.0")' "$current")"
+  next_major="$(python3 -c 'import sys; a,b,c = map(int, sys.argv[1].split(".")); print(f"{a+1}.0.0")' "$current")"
+
+  echo "CrossLab Version & Release Tool (current: $current)"
+  echo ""
+  echo "  0) Exit"
+  echo "  1) Show version status"
+  echo "  2) Check version sync across files"
+  echo "  3) Auto bump version (Python)"
+  echo "  4) Auto bump version (agy CLI)"
+  echo "  5) Patch bump  ($current -> $next_patch)"
+  echo "  6) Minor bump  ($current -> $next_minor)"
+  echo "  7) Major bump  ($current -> $next_major)"
+  echo "  8) Custom version (enter X.Y.Z)"
+  echo "  9) Show release notes for a version"
+  echo ""
+
+  while true; do
+    printf "Enter number [0-9]: "
+    if ! IFS= read -r choice; then
+      echo ""
+      exit 0
+    fi
+    case "$choice" in
+      0)
+        echo "Cancelled."
+        exit 0
+        ;;
+      1)
+        run_py show
+        exit 0
+        ;;
+      2)
+        CROSSLAB_CHECK_STRICT="${CROSSLAB_CHECK_STRICT:-1}" run_py check
+        exit 0
+        ;;
+      3)
+        MENU_TARGET="auto"
+        MENU_GEN="python"
+        break
+        ;;
+      4)
+        MENU_TARGET="auto"
+        MENU_GEN="auto"
+        break
+        ;;
+      5)
+        MENU_TARGET="patch"
+        MENU_GEN=""
+        break
+        ;;
+      6)
+        MENU_TARGET="minor"
+        MENU_GEN=""
+        break
+        ;;
+      7)
+        MENU_TARGET="major"
+        MENU_GEN=""
+        break
+        ;;
+      8)
+        printf "Enter new version (e.g. %s): " "$next_minor"
+        IFS= read -r ver_input || exit 0
+        if [[ -z "$ver_input" ]]; then
+          echo "Cancelled."
+          exit 0
+        fi
+        MENU_TARGET="$ver_input"
+        MENU_GEN=""
+        break
+        ;;
+      9)
+        printf "Enter version for notes [%s]: " "$current"
+        IFS= read -r ver_input || exit 0
+        ver_input="${ver_input:-$current}"
+        run_py notes "$ver_input"
+        exit 0
+        ;;
+      *)
+        echo "Invalid choice '$choice'. Please enter a number from 0 to 9."
+        ;;
+    esac
+  done
+
+  MENU_ARGS=("$MENU_TARGET")
+
+  if [[ -z "$MENU_GEN" ]]; then
+    echo ""
+    echo "Select doc generator:"
+    echo "  1) Python (default)"
+    echo "  2) agy CLI"
+    echo "  3) auto (agy with Python fallback)"
+    printf "Enter number [1-3] (default 1): "
+    IFS= read -r gen_choice || exit 0
+    case "${gen_choice:-1}" in
+      1) MENU_GEN="python" ;;
+      2) MENU_GEN="agy" ;;
+      3) MENU_GEN="auto" ;;
+      *) echo "Invalid generator choice; using python."; MENU_GEN="python" ;;
+    esac
+  fi
+  MENU_ARGS+=(--gen "$MENU_GEN")
+
+  echo ""
+  printf "Release note (optional, Enter to skip): "
+  IFS= read -r note_txt || exit 0
+  if [[ -n "$note_txt" ]]; then
+    MENU_ARGS+=(--note "$note_txt")
+  fi
+
+  printf "Next planned feature (optional, Enter to skip): "
+  IFS= read -r next_txt || exit 0
+  if [[ -n "$next_txt" ]]; then
+    MENU_ARGS+=(--next "$next_txt")
+  fi
+
+  echo ""
+  echo "Select action:"
+  echo "  0) Dry run (preview only)"
+  echo "  1) Update files only"
+  echo "  2) Update files + build (./build.sh)"
+  echo "  3) Update files + commit + tag"
+  echo "  4) Update files + commit + tag + push (trigger GitHub Actions)"
+  printf "Enter number [0-4] (default 0): "
+  IFS= read -r action_choice || exit 0
+  case "${action_choice:-0}" in
+    0) MENU_ARGS+=(--dry-run) ;;
+    1) ;;
+    2) MENU_ARGS+=(--build) ;;
+    3) MENU_ARGS+=(--tag) ;;
+    4) MENU_ARGS+=(--push) ;;
+    *) echo "Invalid action choice; using dry run."; MENU_ARGS+=(--dry-run) ;;
+  esac
+
+  echo ""
+  exec bash "$0" "${MENU_ARGS[@]}"
+}
+
 if [[ $# -eq 0 ]]; then
-  run_py show
+  interactive_menu
   exit 0
 fi
 
 case "$1" in
+  menu)
+    interactive_menu
+    exit 0
+    ;;
   -h|--help|help)
     usage
     exit 0
